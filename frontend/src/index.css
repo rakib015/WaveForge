@@ -1,0 +1,62 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: #07090d;
+    color: #f1f5f9;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #232c3d transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: #232c3d;
+    border-radius: 9999px;
+  }
+}
+
+/* Custom studio tactile slider */
+input[type='range'].studio-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 5px;
+  border-radius: 9999px;
+  background: #1b2230;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type='range'].studio-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--thumb-color, #22d3ee);
+  border: 2px solid #07090d;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25), 0 0 10px var(--thumb-glow, rgba(34, 211, 238, 0.45));
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+input[type='range'].studio-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.45), 0 0 14px var(--thumb-glow, rgba(34, 211, 238, 0.65));
+}
+
+input[type='range'].studio-slider:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

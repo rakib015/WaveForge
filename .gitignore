@@ -1,0 +1,18 @@
+# Rust build artifacts
+backend/target/
+
+# Frontend dependencies and build output
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Local runtime state
+waveforge-config.json
+waveforge-soundboard/
+waveforge-ui-profile/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini

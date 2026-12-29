@@ -1,0 +1,33 @@
+[package]
+name = "waveforge"
+version = "1.0.0"
+edition = "2021"
+description = "WaveForge Studio — Free, low-latency studio microphone processor & Elgato Wave Link replacement"
+
+[[bin]]
+name = "waveforge"
+path = "src/main.rs"
+
+[dependencies]
+cpal = "0.15"
+nnnoiseless = "0.5"
+ringbuf = "0.4"
+rustfft = "6.2"
+arc-swap = "1.7"
+axum = { version = "0.7", features = ["ws"] }
+tokio = { version = "1", features = ["full"] }
+tower-http = { version = "0.5", features = ["cors"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rust-embed = "8"
+mime_guess = "2"
+directories = "5"
+open = "5"
+tray-icon = "0.19"
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
