@@ -260,4 +260,6 @@ export interface AppStateResponse {
   music_config: MusicDeckConfig;
   autostart_enabled: boolean;
   platform: string;
+  portable_mode?: boolean;
+  data_dir?: string;
 }

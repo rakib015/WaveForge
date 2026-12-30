@@ -37,6 +37,7 @@ interface TopBarProps {
   presets: Preset[];
   activePresetId: string;
   telemetry: TelemetryFrame;
+  portableMode?: boolean;
   onChangeParams: (next: DspParams) => void;
   onChangeRouting: (next: RoutingConfig) => void;
   onApplyPreset: (id: string) => void;
@@ -61,6 +62,7 @@ export function TopBar({
   presets,
   activePresetId,
   telemetry,
+  portableMode,
   onChangeParams,
   onChangeRouting,
   onApplyPreset,
@@ -136,8 +138,16 @@ export function TopBar({
               <div className="flex items-center gap-1.5">
                 <span className="text-sm font-bold tracking-wide text-slate-100">WAVEFORGE</span>
                 <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-500/30">
-                  v1.5
+                  v1.5.1
                 </span>
+                {portableMode && (
+                  <span
+                    className="rounded bg-cyan-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-cyan-300 ring-1 ring-cyan-400/40"
+                    title="Portable Mode — all data saved locally in WaveForgeData"
+                  >
+                    Portable
+                  </span>
+                )}
               </div>
               <div className="mt-0.5 text-[9.5px] font-mono text-slate-400">
                 {telemetry.latency_ms > 0 ? `${telemetry.latency_ms.toFixed(0)}ms` : '--'} • 48k

@@ -46,6 +46,8 @@ struct StateResponse {
     music_config: MusicDeckConfig,
     autostart_enabled: bool,
     platform: String,
+    portable_mode: bool,
+    data_dir: String,
 }
 
 #[derive(Deserialize)]
@@ -180,6 +182,8 @@ async fn get_state(State(state): State<AppState>) -> Json<StateResponse> {
         music_config,
         autostart_enabled: autostart::is_enabled(),
         platform: std::env::consts::OS.to_string(),
+        portable_mode: crate::paths::is_portable(),
+        data_dir: crate::paths::data_dir().display().to_string(),
     })
 }
 
@@ -200,9 +204,11 @@ async fn get_network(State(state): State<AppState>) -> Json<serde_json::Value> {
 }
 
 async fn get_autostart() -> Json<serde_json::Value> {
+    let portable = crate::paths::is_portable();
     Json(serde_json::json!({
         "enabled": autostart::is_enabled(),
-        "supported": cfg!(target_os = "windows"),
+        "supported": cfg!(target_os = "windows") && !portable,
+        "portable_mode": portable,
     }))
 }
 

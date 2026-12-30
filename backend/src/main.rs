@@ -2,6 +2,7 @@ mod audio;
 mod autostart;
 mod config;
 mod dsp;
+mod paths;
 mod server;
 mod tray;
 
@@ -20,6 +21,7 @@ struct CliArgs {
     no_browser: bool,
     no_tray: bool,
     local_only: bool,
+    portable: bool,
 }
 
 fn parse_args() -> CliArgs {
@@ -28,6 +30,7 @@ fn parse_args() -> CliArgs {
         no_browser: false,
         no_tray: false,
         local_only: false,
+        portable: false,
     };
 
     let mut iter = std::env::args().skip(1);
@@ -43,6 +46,7 @@ fn parse_args() -> CliArgs {
             "--no-browser" => args.no_browser = true,
             "--no-tray" => args.no_tray = true,
             "--local-only" => args.local_only = true,
+            "--portable" => args.portable = true,
             _ => {}
         }
     }
@@ -52,7 +56,6 @@ fn parse_args() -> CliArgs {
 pub fn launch_ui_window(url: &str) {
     #[cfg(target_os = "windows")]
     {
-        use directories::ProjectDirs;
         use std::process::Command;
 
         let edge_candidates = [
@@ -60,10 +63,7 @@ pub fn launch_ui_window(url: &str) {
             r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
         ];
 
-        let profile_dir: PathBuf = ProjectDirs::from("com", "WaveForge", "WaveForge")
-            .map(|p| p.data_local_dir().join("ui-profile"))
-            .unwrap_or_else(|| PathBuf::from("waveforge-ui-profile"));
-        let _ = std::fs::create_dir_all(&profile_dir);
+        let profile_dir = paths::ui_profile_dir();
 
         for edge in edge_candidates {
             if PathBuf::from(edge).exists() {
@@ -102,6 +102,10 @@ pub fn launch_ui_window(url: &str) {
 
 fn main() {
     let cli = parse_args();
+    let app_paths = paths::init(cli.portable);
+    if app_paths.portable {
+        println!("Portable Mode: ON ({})", app_paths.data_dir.display());
+    }
     let cfg = load_config();
     let engine = AudioEngineHandle::start(
         cfg.params.clone(),
@@ -155,7 +159,7 @@ fn main() {
 
     let actual_port = port_rx.recv().expect("failed to receive bound port");
     let local_url = format!("http://127.0.0.1:{actual_port}");
-    println!("WaveForge Studio v1.5.0 running at {local_url}");
+    println!("WaveForge Studio v1.5.1 running at {local_url}");
     if !cli.local_only {
         if let Ok(ip) = local_ip_address::local_ip() {
             println!("Wireless Stream Deck (Phone/Tablet): http://{ip}:{actual_port}/#deck");

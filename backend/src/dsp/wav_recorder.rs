@@ -5,7 +5,6 @@ use std::sync::mpsc::{sync_channel, SyncSender};
 use std::thread::{self, JoinHandle};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use directories::UserDirs;
 use serde::{Deserialize, Serialize};
 
 use super::params::{BLOCK_SIZE, SAMPLE_RATE_U32};
@@ -34,18 +33,7 @@ impl Default for StudioRecorderState {
 }
 
 pub fn recordings_dir() -> PathBuf {
-    if let Some(ud) = UserDirs::new() {
-        let base = ud
-            .document_dir()
-            .unwrap_or_else(|| ud.home_dir());
-        let dir = base.join("WaveForge Recordings");
-        let _ = fs::create_dir_all(&dir);
-        dir
-    } else {
-        let dir = PathBuf::from("WaveForge Recordings");
-        let _ = fs::create_dir_all(&dir);
-        dir
-    }
+    crate::paths::recordings_dir()
 }
 
 enum RecMsg {

@@ -151,6 +151,8 @@ export default function App() {
     duck_release_ms: 420,
   });
   const [autostartEnabled, setAutostartEnabled] = useState(false);
+  const [portableMode, setPortableMode] = useState(false);
+  const [dataDir, setDataDir] = useState('');
   const [routingOpen, setRoutingOpen] = useState(false);
   const [calOpen, setCalOpen] = useState(false);
   const [deckModalOpen, setDeckModalOpen] = useState(false);
@@ -180,6 +182,8 @@ export default function App() {
         setSbPads(data.soundboard_pads);
         setMusicConfig(data.music_config);
         setAutostartEnabled(data.autostart_enabled);
+        setPortableMode(Boolean(data.portable_mode));
+        setDataDir(data.data_dir ?? '');
         telemetryRef.current = data.telemetry;
       })
       .catch((err) => setLoadError(String(err)));
@@ -397,6 +401,7 @@ export default function App() {
         presets={presets}
         activePresetId={activePresetId}
         telemetry={telemetry}
+        portableMode={portableMode}
         onChangeParams={handleChangeParams}
         onChangeRouting={handleChangeRouting}
         onApplyPreset={handleApplyPreset}
@@ -476,7 +481,7 @@ export default function App() {
 
         <footer className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[10px] text-slate-500">
           <span>
-            WaveForge Studio v1.5.0 • Rust Lock-Free DSP • ITU-R BS.1770 LUFS • Sidechain Music Ducking • Wireless Stream Deck
+            WaveForge Studio v1.5.1{portableMode ? ' (Portable)' : ''} • Rust Lock-Free DSP • ITU-R BS.1770 LUFS • Sidechain Music Ducking • Wireless Stream Deck
           </span>
           <span className="font-mono">
             Windows • macOS (Apple Silicon &amp; Intel) • Android • 100% Free &amp; Open Source
@@ -490,6 +495,8 @@ export default function App() {
         devices={devices}
         telemetry={telemetry}
         autostartEnabled={autostartEnabled}
+        portableMode={portableMode}
+        dataDir={dataDir}
         onToggleAutostart={handleToggleAutostart}
         onClose={() => setRoutingOpen(false)}
         onRefreshDevices={handleRefreshDevices}

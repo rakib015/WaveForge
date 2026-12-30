@@ -2,8 +2,6 @@ use std::f32::consts::PI;
 use std::fs;
 use std::path::PathBuf;
 
-use directories::ProjectDirs;
-
 use super::params::{SoundboardConfig, SoundboardPadInfo, SoundboardPadMeta, BLOCK_SIZE, SAMPLE_RATE};
 
 const MAX_VOICES: usize = 6;
@@ -25,15 +23,7 @@ struct ActiveVoice {
 }
 
 pub fn soundboard_dir() -> PathBuf {
-    if let Some(proj) = ProjectDirs::from("com", "WaveForge", "WaveForge") {
-        let dir = proj.config_dir().join("soundboard");
-        let _ = fs::create_dir_all(&dir);
-        dir
-    } else {
-        let dir = PathBuf::from("waveforge-soundboard");
-        let _ = fs::create_dir_all(&dir);
-        dir
-    }
+    crate::paths::soundboard_dir()
 }
 
 /// Built-in polyphonic 12-pad soundboard (8 pro synthesized SFX + 4 custom pads).

@@ -1,7 +1,6 @@
 use std::fs;
 use std::path::PathBuf;
 
-use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 
 use crate::dsp::music_deck::MusicDeckConfig;
@@ -44,13 +43,7 @@ impl Default for AppConfig {
 }
 
 pub fn config_path() -> PathBuf {
-    if let Some(proj) = ProjectDirs::from("com", "WaveForge", "WaveForge") {
-        let dir = proj.config_dir();
-        let _ = fs::create_dir_all(dir);
-        dir.join("config.json")
-    } else {
-        PathBuf::from("waveforge-config.json")
-    }
+    crate::paths::config_file()
 }
 
 pub fn load_config() -> AppConfig {

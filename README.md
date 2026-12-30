@@ -4,7 +4,7 @@
 
 <br/>
 
-[![Release v1.5.0](https://img.shields.io/github/v/release/rakib015/WaveForge?style=for-the-badge&color=22d3ee&label=Release)](https://github.com/rakib015/WaveForge/releases/latest)
+[![Release v1.5.1](https://img.shields.io/github/v/release/rakib015/WaveForge?style=for-the-badge&color=22d3ee&label=Release)](https://github.com/rakib015/WaveForge/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/rakib015/WaveForge/total?style=for-the-badge&color=34d399)](https://github.com/rakib015/WaveForge/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-a78bfa?style=for-the-badge)](./LICENSE)
 [![Built with Rust](https://img.shields.io/badge/Built%20With-Rust%20%2B%20React%20%2B%20Kotlin-f97316?style=for-the-badge&logo=rust)](#architecture)
@@ -22,15 +22,15 @@
 
 Every release is automatically compiled and published by **GitHub Actions** with verified `SHA256SUMS.txt`.
 
-| Platform | Binary | Install |
+| Platform | Standard Build | Portable Edition *(USB / Zero-Footprint)* |
 | :--- | :--- | :--- |
-| **Windows 10 / 11 (x64)** | [`WaveForge-v1.5.0-Windows-x64.exe`](https://github.com/rakib015/WaveForge/releases/latest) | Single portable `.exe` (~4.8 MB) — double-click and go! |
-| **macOS Apple Silicon (M1–M4)** | [`WaveForge-v1.5.0-macOS-AppleSilicon.tar.gz`](https://github.com/rakib015/WaveForge/releases/latest) | Extract `WaveForge Studio.app` (CoreAudio + BlackHole ready) |
-| **macOS Intel (x64)** | [`WaveForge-v1.5.0-macOS-Intel.tar.gz`](https://github.com/rakib015/WaveForge/releases/latest) | Extract `WaveForge Studio.app` |
-| **Android 8.0+ (APK)** | [`WaveForge-v1.5.0-Android.apk`](https://github.com/rakib015/WaveForge/releases/latest) | Wireless Stream Deck remote + Portable USB-C / Phone Mic Studio |
+| **Windows 10 / 11 (x64)** | [`WaveForge-v1.5.1-Windows-x64.exe`](https://github.com/rakib015/WaveForge/releases/latest) | [`WaveForge-v1.5.1-Windows-x64-Portable.zip`](https://github.com/rakib015/WaveForge/releases/latest) |
+| **macOS Apple Silicon (M1–M4)** | [`WaveForge-v1.5.1-macOS-AppleSilicon.tar.gz`](https://github.com/rakib015/WaveForge/releases/latest) | [`WaveForge-v1.5.1-macOS-AppleSilicon-Portable.zip`](https://github.com/rakib015/WaveForge/releases/latest) |
+| **macOS Intel (x64)** | [`WaveForge-v1.5.1-macOS-Intel.tar.gz`](https://github.com/rakib015/WaveForge/releases/latest) | [`WaveForge-v1.5.1-macOS-Intel-Portable.zip`](https://github.com/rakib015/WaveForge/releases/latest) |
+| **Android 8.0+ (APK)** | [`WaveForge-v1.5.1-Android.apk`](https://github.com/rakib015/WaveForge/releases/latest) | Wireless Stream Deck + USB-C/Phone Mic Studio |
 
 > [!TIP]
-> **Yes, it is built on Rust!** The entire 48 kHz real-time DSP engine, RNNoise AI neural noise filter, LUFS loudness meter, pitch shifter, reverb, soundboard, music auto-ducker, WAV recorder, and HTTP/WebSocket server are written in **pure Rust** with zero mutexes or heap allocations inside the audio loop (~19 ms latency).
+> **True Zero-Footprint Portable Mode:** Unzip the Portable edition onto a USB stick or any folder and launch it — **all settings, presets, soundboard SFX, music beds, WAV recordings, and UI profiles stay strictly inside `./WaveForgeData/`** (zero `%APPDATA%`, zero `~/Documents`, zero Windows Registry entries). You can also enable Portable Mode on any standard binary by placing an empty `portable.txt` file next to it or passing `--portable`.
 
 ---
 

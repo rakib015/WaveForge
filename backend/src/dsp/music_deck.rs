@@ -2,7 +2,6 @@ use std::f32::consts::PI;
 use std::fs;
 use std::path::PathBuf;
 
-use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 
 use super::params::{db_to_lin, lin_to_db, BLOCK_SIZE, SAMPLE_RATE};
@@ -62,15 +61,7 @@ impl Default for MusicDeckState {
 }
 
 pub fn music_dir() -> PathBuf {
-    if let Some(proj) = ProjectDirs::from("com", "WaveForge", "WaveForge") {
-        let dir = proj.config_dir().join("music");
-        let _ = fs::create_dir_all(&dir);
-        dir
-    } else {
-        let dir = PathBuf::from("waveforge-music");
-        let _ = fs::create_dir_all(&dir);
-        dir
-    }
+    crate::paths::music_dir()
 }
 
 /// Background Music / Podcast Bed Deck with real-time Sidechain Auto-Ducking.

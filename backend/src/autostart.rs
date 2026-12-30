@@ -23,6 +23,9 @@ fn to_wide(s: &str) -> Vec<u16> {
 
 #[cfg(target_os = "windows")]
 pub fn is_enabled() -> bool {
+    if crate::paths::is_portable() {
+        return false;
+    }
     unsafe {
         let mut hkey: HKEY = ptr::null_mut();
         let key_w = to_wide(RUN_KEY);
@@ -47,6 +50,11 @@ pub fn is_enabled() -> bool {
 
 #[cfg(target_os = "windows")]
 pub fn set_enabled(enable: bool) -> Result<(), String> {
+    if crate::paths::is_portable() {
+        return Err(
+            "Autostart is disabled in Portable Mode to keep zero registry footprint.".to_string(),
+        );
+    }
     unsafe {
         let mut hkey: HKEY = ptr::null_mut();
         let key_w = to_wide(RUN_KEY);

@@ -17,6 +17,8 @@ interface RoutingModalProps {
   devices: DeviceList;
   telemetry: TelemetryFrame;
   autostartEnabled: boolean;
+  portableMode?: boolean;
+  dataDir?: string;
   onToggleAutostart: (next: boolean) => void;
   onClose: () => void;
   onRefreshDevices: () => void;
@@ -29,6 +31,8 @@ export function RoutingModal({
   devices,
   telemetry,
   autostartEnabled,
+  portableMode,
+  dataDir,
   onToggleAutostart,
   onClose,
   onRefreshDevices,
@@ -164,26 +168,44 @@ export function RoutingModal({
               <div className="flex items-center gap-2.5 text-xs">
                 <Rocket className="h-4 w-4 text-cyan-300" />
                 <div>
-                  <div className="font-semibold text-slate-200">Start with Windows</div>
+                  <div className="font-semibold text-slate-200">
+                    Start with Windows {portableMode ? '(Disabled in Portable)' : ''}
+                  </div>
                   <div className="text-[10px] text-slate-400">
-                    Global mute hotkey <span className="font-mono text-cyan-300">Ctrl+Shift+M</span> works in every game &amp; app
+                    {portableMode
+                      ? 'Zero registry footprint — all settings stay inside WaveForgeData'
+                      : (
+                        <>
+                          Global mute hotkey <span className="font-mono text-cyan-300">Ctrl+Shift+M</span> works in every game &amp; app
+                        </>
+                      )}
                   </div>
                 </div>
               </div>
               <button
-                onClick={() => onToggleAutostart(!autostartEnabled)}
-                className={`h-5 w-9 rounded-full p-0.5 transition ring-1 ${
-                  autostartEnabled
+                onClick={() => !portableMode && onToggleAutostart(!autostartEnabled)}
+                disabled={portableMode}
+                className={`h-5 w-9 rounded-full p-0.5 transition ring-1 disabled:opacity-40 disabled:cursor-not-allowed ${
+                  autostartEnabled && !portableMode
                     ? 'bg-emerald-500/25 ring-emerald-400/50'
                     : 'bg-obsidian-950 ring-obsidian-700'
                 }`}
               >
                 <div
                   className={`h-3.5 w-3.5 rounded-full transition-transform ${
-                    autostartEnabled ? 'translate-x-4 bg-emerald-400' : 'translate-x-0 bg-slate-500'
+                    autostartEnabled && !portableMode ? 'translate-x-4 bg-emerald-400' : 'translate-x-0 bg-slate-500'
                   }`}
                 />
               </button>
+            </div>
+          )}
+
+          {dataDir && (
+            <div className="rounded-xl bg-obsidian-950/90 px-3.5 py-2 ring-1 ring-obsidian-800 text-[10.5px] flex items-center justify-between gap-2">
+              <span className="text-slate-400 shrink-0">
+                {portableMode ? 'Portable Data Folder:' : 'Data Folder:'}
+              </span>
+              <span className="font-mono text-cyan-300 truncate">{dataDir}</span>
             </div>
           )}
 

@@ -41,13 +41,22 @@ jobs:
         working-directory: backend
         run: cargo build --release
 
-      - name: Prepare Windows Artifact
+      - name: Prepare Windows Standard & Portable Artifacts
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
-          if (-not $tag -or $tag -eq "main") { $tag = "v1.5.0" }
+          if (-not $tag -or $tag -eq "main") { $tag = "v1.5.1" }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Copy-Item backend/target/release/waveforge.exe "dist/WaveForge-${tag}-Windows-x64.exe"
+
+          # Create zero-footprint Portable ZIP (USB-ready)
+          $p = "WaveForge-Portable"
+          Remove-Item $p -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path "$p/WaveForgeData" | Out-Null
+          Copy-Item backend/target/release/waveforge.exe "$p/waveforge.exe"
+          Set-Content -Path "$p/portable.txt" -Value "WaveForge Studio Portable Mode — all config, soundboard SFX, music beds, recordings, and UI profile stay inside WaveForgeData/."
+          Set-Content -Path "$p/Launch WaveForge Portable.bat" -Value "@echo off`r`ntitle WaveForge Studio Portable`r`nstart `"`" `"%~dp0waveforge.exe`" --portable"
+          Compress-Archive -Path "$p" -DestinationPath "dist/WaveForge-${tag}-Windows-x64-Portable.zip" -Force
 
       - uses: actions/upload-artifact@v4
         with:
@@ -89,19 +98,21 @@ jobs:
           cargo build --release --target aarch64-apple-darwin
           cargo build --release --target x86_64-apple-darwin
 
-      - name: Package macOS .app Bundles
+      - name: Package macOS .app Bundles & Portable ZIPs
         run: |
           TAG="${{ github.ref_name }}"
-          if [ -z "$TAG" ] || [ "$TAG" = "main" ]; then TAG="v1.5.0"; fi
+          if [ -z "$TAG" ] || [ "$TAG" = "main" ]; then TAG="v1.5.1"; fi
+          VER="${TAG#v}"
           mkdir -p dist
 
           make_app() {
             local BIN="$1"
             local OUT_TAR="$2"
+            local OUT_ZIP="$3"
             rm -rf stage && mkdir -p "stage/WaveForge Studio.app/Contents/MacOS"
             cp "$BIN" "stage/WaveForge Studio.app/Contents/MacOS/waveforge"
             chmod +x "stage/WaveForge Studio.app/Contents/MacOS/waveforge"
-            cat > "stage/WaveForge Studio.app/Contents/Info.plist" << 'EOF'
+            cat > "stage/WaveForge Studio.app/Contents/Info.plist" << EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
@@ -113,9 +124,9 @@ jobs:
             <key>CFBundleIdentifier</key>
             <string>com.waveforge.studio</string>
             <key>CFBundleVersion</key>
-            <string>1.5.0</string>
+            <string>${VER}</string>
             <key>CFBundleShortVersionString</key>
-            <string>1.5.0</string>
+            <string>${VER}</string>
             <key>CFBundleExecutable</key>
             <string>waveforge</string>
             <key>CFBundlePackageType</key>
@@ -128,10 +139,23 @@ jobs:
           </plist>
           EOF
             tar -czf "dist/${OUT_TAR}" -C stage "WaveForge Studio.app"
+
+            # Create zero-footprint Portable ZIP
+            rm -rf WaveForge-Portable && mkdir -p "WaveForge-Portable/WaveForgeData"
+            cp "$BIN" "WaveForge-Portable/waveforge"
+            chmod +x "WaveForge-Portable/waveforge"
+            echo "WaveForge Studio Portable Mode — all config, soundboard SFX, music beds, and recordings stay inside WaveForgeData/." > "WaveForge-Portable/portable.txt"
+            cat > "WaveForge-Portable/Launch WaveForge Portable.command" << 'SCRIPT'
+          #!/usr/bin/env bash
+          DIR="$(cd "$(dirname "$0")" && pwd)"
+          "$DIR/waveforge" --portable
+          SCRIPT
+            chmod +x "WaveForge-Portable/Launch WaveForge Portable.command"
+            zip -rq "dist/${OUT_ZIP}" "WaveForge-Portable"
           }
 
-          make_app "backend/target/aarch64-apple-darwin/release/waveforge" "WaveForge-${TAG}-macOS-AppleSilicon.tar.gz"
-          make_app "backend/target/x86_64-apple-darwin/release/waveforge" "WaveForge-${TAG}-macOS-Intel.tar.gz"
+          make_app "backend/target/aarch64-apple-darwin/release/waveforge" "WaveForge-${TAG}-macOS-AppleSilicon.tar.gz" "WaveForge-${TAG}-macOS-AppleSilicon-Portable.zip"
+          make_app "backend/target/x86_64-apple-darwin/release/waveforge" "WaveForge-${TAG}-macOS-Intel.tar.gz" "WaveForge-${TAG}-macOS-Intel-Portable.zip"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -159,7 +183,7 @@ jobs:
       - name: Prepare Android Artifact
         run: |
           TAG="${{ github.ref_name }}"
-          if [ -z "$TAG" ] || [ "$TAG" = "main" ]; then TAG="v1.5.0"; fi
+          if [ -z "$TAG" ] || [ "$TAG" = "main" ]; then TAG="v1.5.1"; fi
           mkdir -p dist
           cp android/app/build/outputs/apk/debug/app-debug.apk "dist/WaveForge-${TAG}-Android.apk"
 
@@ -194,23 +218,17 @@ jobs:
           name: WaveForge Studio ${{ github.ref_name }}
           generate_release_notes: true
           body: |
-            ## WaveForge Studio ${{ github.ref_name }} — Cross-Platform Release
+            ## WaveForge Studio ${{ github.ref_name }} — Cross-Platform & Portable Edition
 
             **100% Free, Open-Source, Zero-Paywall** studio microphone processor & Elgato Wave Link replacement — built in **Rust** (lock-free 48 kHz DSP) + **React** + **Kotlin**.
 
             ### Downloads
-            | Platform | File | Notes |
+            | Platform | Standard | Portable (Zero-Footprint USB Edition) |
             | :--- | :--- | :--- |
-            | **Windows 10/11 (x64)** | `WaveForge-${{ github.ref_name }}-Windows-x64.exe` | Single portable exe — double-click to run |
-            | **macOS Apple Silicon (M1–M4)** | `WaveForge-${{ github.ref_name }}-macOS-AppleSilicon.tar.gz` | Extract `WaveForge Studio.app` |
-            | **macOS Intel (x64)** | `WaveForge-${{ github.ref_name }}-macOS-Intel.tar.gz` | Extract `WaveForge Studio.app` |
+            | **Windows 10/11 (x64)** | `WaveForge-${{ github.ref_name }}-Windows-x64.exe` | `WaveForge-${{ github.ref_name }}-Windows-x64-Portable.zip` |
+            | **macOS Apple Silicon (M1–M4)** | `WaveForge-${{ github.ref_name }}-macOS-AppleSilicon.tar.gz` | `WaveForge-${{ github.ref_name }}-macOS-AppleSilicon-Portable.zip` |
+            | **macOS Intel (x64)** | `WaveForge-${{ github.ref_name }}-macOS-Intel.tar.gz` | `WaveForge-${{ github.ref_name }}-macOS-Intel-Portable.zip` |
             | **Android 8.0+ (APK)** | `WaveForge-${{ github.ref_name }}-Android.apk` | Wireless Stream Deck + USB-C/Phone Mic Studio |
 
-            ### Highlights in v1.5.0
-            - **ITU-R BS.1770-4 Broadcast LUFS Meter** (Short-Term & Integrated)
-            - **5-Second "Auto-Tune My Mic" Calibration Wizard**
-            - **Background Music Bed Deck + Sidechain Auto-Ducking** (built-in Lo-Fi Chill bed + custom track upload)
-            - **Unlimited 48 kHz Studio WAV Voice Recorder** (optional raw backup track)
-            - **Wireless Stream Deck Remote** with scannable QR code (`#deck`)
-            - **Global Mute Hotkey** (`Ctrl+Shift+M`) + **Start with Windows** toggle
-            - **All paid Elgato-equivalent features free:** Voice Focus Pro, DemonicFX + 9 character presets, Pitch Shifter, ReverbFX + Delay, 12-Pad Soundboard!
+            ### Portable Mode (New in v1.5.1!)
+            Unzip the Portable edition anywhere (USB flash drive, external SSD, Desktop) and run `Launch WaveForge Portable` — **every config, custom preset, soundboard clip, music bed, WAV recording, and browser UI profile stays inside `./WaveForgeData/`** with **zero `%APPDATA%` writes and zero Windows Registry changes**.
