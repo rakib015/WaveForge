@@ -1,13 +1,17 @@
 pub mod biquad;
+pub mod calibration;
 pub mod chain;
 pub mod compressor;
 pub mod deesser;
 pub mod denoise;
 pub mod gate;
 pub mod limiter;
+pub mod loudness;
+pub mod music_deck;
 pub mod params;
 pub mod reverb;
 pub mod soundboard;
 pub mod spectrum;
 pub mod voice_focus;
 pub mod voice_fx;
+pub mod wav_recorder;

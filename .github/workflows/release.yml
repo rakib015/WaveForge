@@ -1,0 +1,216 @@
+name: Multi-Platform Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'pnpm'
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build Frontend UI
+        working-directory: frontend
+        run: |
+          pnpm install --no-frozen-lockfile
+          pnpm build
+
+      - name: Run Rust DSP Tests
+        working-directory: backend
+        run: cargo test
+
+      - name: Build Windows Release Binary
+        working-directory: backend
+        run: cargo build --release
+
+      - name: Prepare Windows Artifact
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if (-not $tag -or $tag -eq "main") { $tag = "v1.5.0" }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item backend/target/release/waveforge.exe "dist/WaveForge-${tag}-Windows-x64.exe"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: dist/
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'pnpm'
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+
+      - name: Build Frontend UI
+        working-directory: frontend
+        run: |
+          pnpm install --no-frozen-lockfile
+          pnpm build
+
+      - name: Run Rust DSP Tests
+        working-directory: backend
+        run: cargo test
+
+      - name: Build macOS Apple Silicon (arm64) & Intel (x64)
+        working-directory: backend
+        run: |
+          cargo build --release --target aarch64-apple-darwin
+          cargo build --release --target x86_64-apple-darwin
+
+      - name: Package macOS .app Bundles
+        run: |
+          TAG="${{ github.ref_name }}"
+          if [ -z "$TAG" ] || [ "$TAG" = "main" ]; then TAG="v1.5.0"; fi
+          mkdir -p dist
+
+          make_app() {
+            local BIN="$1"
+            local OUT_TAR="$2"
+            rm -rf stage && mkdir -p "stage/WaveForge Studio.app/Contents/MacOS"
+            cp "$BIN" "stage/WaveForge Studio.app/Contents/MacOS/waveforge"
+            chmod +x "stage/WaveForge Studio.app/Contents/MacOS/waveforge"
+            cat > "stage/WaveForge Studio.app/Contents/Info.plist" << 'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key>
+            <string>WaveForge Studio</string>
+            <key>CFBundleDisplayName</key>
+            <string>WaveForge Studio</string>
+            <key>CFBundleIdentifier</key>
+            <string>com.waveforge.studio</string>
+            <key>CFBundleVersion</key>
+            <string>1.5.0</string>
+            <key>CFBundleShortVersionString</key>
+            <string>1.5.0</string>
+            <key>CFBundleExecutable</key>
+            <string>waveforge</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
+            <key>LSMinimumSystemVersion</key>
+            <string>12.0</string>
+            <key>NSMicrophoneUsageDescription</key>
+            <string>WaveForge Studio needs microphone access to process and monitor your live audio.</string>
+          </dict>
+          </plist>
+          EOF
+            tar -czf "dist/${OUT_TAR}" -C stage "WaveForge Studio.app"
+          }
+
+          make_app "backend/target/aarch64-apple-darwin/release/waveforge" "WaveForge-${TAG}-macOS-AppleSilicon.tar.gz"
+          make_app "backend/target/x86_64-apple-darwin/release/waveforge" "WaveForge-${TAG}-macOS-Intel.tar.gz"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-bundles
+          path: dist/
+
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Build Android APK
+        working-directory: android
+        run: gradle assembleDebug --no-daemon
+
+      - name: Prepare Android Artifact
+        run: |
+          TAG="${{ github.ref_name }}"
+          if [ -z "$TAG" ] || [ "$TAG" = "main" ]; then TAG="v1.5.0"; fi
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk "dist/WaveForge-${TAG}-Android.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: dist/
+
+  publish-release:
+    needs: [build-windows, build-macos, build-android]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Collect Binaries & Generate SHA256SUMS
+        run: |
+          mkdir -p release-files
+          find artifacts -type f -exec cp {} release-files/ \;
+          cd release-files
+          sha256sum * > SHA256SUMS.txt
+          ls -lh
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-files/*
+          name: WaveForge Studio ${{ github.ref_name }}
+          generate_release_notes: true
+          body: |
+            ## WaveForge Studio ${{ github.ref_name }} — Cross-Platform Release
+
+            **100% Free, Open-Source, Zero-Paywall** studio microphone processor & Elgato Wave Link replacement — built in **Rust** (lock-free 48 kHz DSP) + **React** + **Kotlin**.
+
+            ### Downloads
+            | Platform | File | Notes |
+            | :--- | :--- | :--- |
+            | **Windows 10/11 (x64)** | `WaveForge-${{ github.ref_name }}-Windows-x64.exe` | Single portable exe — double-click to run |
+            | **macOS Apple Silicon (M1–M4)** | `WaveForge-${{ github.ref_name }}-macOS-AppleSilicon.tar.gz` | Extract `WaveForge Studio.app` |
+            | **macOS Intel (x64)** | `WaveForge-${{ github.ref_name }}-macOS-Intel.tar.gz` | Extract `WaveForge Studio.app` |
+            | **Android 8.0+ (APK)** | `WaveForge-${{ github.ref_name }}-Android.apk` | Wireless Stream Deck + USB-C/Phone Mic Studio |
+
+            ### Highlights in v1.5.0
+            - **ITU-R BS.1770-4 Broadcast LUFS Meter** (Short-Term & Integrated)
+            - **5-Second "Auto-Tune My Mic" Calibration Wizard**
+            - **Background Music Bed Deck + Sidechain Auto-Ducking** (built-in Lo-Fi Chill bed + custom track upload)
+            - **Unlimited 48 kHz Studio WAV Voice Recorder** (optional raw backup track)
+            - **Wireless Stream Deck Remote** with scannable QR code (`#deck`)
+            - **Global Mute Hotkey** (`Ctrl+Shift+M`) + **Start with Windows** toggle
+            - **All paid Elgato-equivalent features free:** Voice Focus Pro, DemonicFX + 9 character presets, Pitch Shifter, ReverbFX + Delay, 12-Pad Soundboard!

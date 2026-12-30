@@ -13,11 +13,14 @@ use serde::{Deserialize, Serialize};
 use tower_http::cors::{Any, CorsLayer};
 
 use crate::audio::{enumerate_devices, AudioEngineHandle, DeviceList};
+use crate::autostart;
 use crate::config::{all_presets, save_config, AppConfig};
+use crate::dsp::music_deck::MusicDeckConfig;
 use crate::dsp::params::{
     DspParams, Preset, RoutingConfig, SoundboardConfig, SoundboardPadInfo, SoundboardPadMeta,
     TelemetryFrame,
 };
+use crate::dsp::wav_recorder::recordings_dir;
 
 #[derive(RustEmbed)]
 #[folder = "../frontend/dist"]
@@ -27,6 +30,7 @@ struct StaticAssets;
 pub struct AppState {
     pub engine: AudioEngineHandle,
     pub config: Arc<Mutex<AppConfig>>,
+    pub port: u16,
 }
 
 #[derive(Serialize)]
@@ -39,6 +43,9 @@ struct StateResponse {
     telemetry: TelemetryFrame,
     soundboard_config: SoundboardConfig,
     soundboard_pads: Vec<SoundboardPadInfo>,
+    music_config: MusicDeckConfig,
+    autostart_enabled: bool,
+    platform: String,
 }
 
 #[derive(Deserialize)]
@@ -71,6 +78,21 @@ struct UpdatePadRequest {
     color: Option<String>,
 }
 
+#[derive(Deserialize)]
+struct StudioRecStartRequest {
+    #[serde(default = "default_true")]
+    dual_track: bool,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Deserialize)]
+struct AutostartRequest {
+    enabled: bool,
+}
+
 fn persist_pad_meta(config: &Arc<Mutex<AppConfig>>, infos: &[SoundboardPadInfo]) {
     if let Ok(mut cfg) = config.lock() {
         cfg.soundboard_pads = infos
@@ -96,14 +118,22 @@ pub fn build_router(state: AppState) -> Router {
     Router::new()
         .route("/api/state", get(get_state))
         .route("/api/devices", get(get_devices))
+        .route("/api/network", get(get_network))
+        .route("/api/autostart", get(get_autostart).put(set_autostart))
         .route("/api/params", put(update_params))
         .route("/api/routing", put(update_routing))
+        .route("/api/lufs/reset", post(reset_lufs))
+        .route("/api/calibrate/start", post(calibrate_start))
+        .route("/api/calibrate/cancel", post(calibrate_cancel))
         .route("/api/presets", post(save_preset))
         .route("/api/presets/:id", delete(delete_preset))
         .route("/api/presets/:id/apply", post(apply_preset))
         .route("/api/test-record/start", post(test_record_start))
         .route("/api/test-record/stop", post(test_record_stop))
         .route("/api/test-record/play", post(test_record_play))
+        .route("/api/studio-record/start", post(studio_record_start))
+        .route("/api/studio-record/stop", post(studio_record_stop))
+        .route("/api/studio-record/open-folder", post(studio_record_open_folder))
         .route("/api/soundboard/trigger", post(soundboard_trigger))
         .route("/api/soundboard/stop", post(soundboard_stop))
         .route("/api/soundboard/config", put(soundboard_update_config))
@@ -112,10 +142,15 @@ pub fn build_router(state: AppState) -> Router {
             "/api/soundboard/pads/:id/audio",
             post(soundboard_upload_pad_audio).delete(soundboard_clear_pad_audio),
         )
+        .route("/api/music/play", post(music_play))
+        .route("/api/music/pause", post(music_pause))
+        .route("/api/music/config", put(music_update_config))
+        .route("/api/music/upload", post(music_upload))
+        .route("/api/music/track", delete(music_restore_builtin))
         .route("/api/vbcable/download", post(open_vbcable_download))
         .route("/ws/telemetry", get(ws_telemetry))
         .fallback(static_handler)
-        .layer(DefaultBodyLimit::max(6 * 1024 * 1024)) // allow up to 6 MB custom WAV uploads
+        .layer(DefaultBodyLimit::max(30 * 1024 * 1024)) // allow up to 30 MB music bed WAV uploads
         .layer(cors)
         .with_state(state)
 }
@@ -127,6 +162,7 @@ async fn get_state(State(state): State<AppState>) -> Json<StateResponse> {
     let telemetry = state.engine.telemetry_rx.borrow().clone();
     let soundboard_config = state.engine.get_soundboard_config();
     let soundboard_pads = state.engine.get_soundboard_pads();
+    let music_config = state.engine.get_music_config();
     let (active_preset_id, presets) = {
         let cfg = state.config.lock().unwrap();
         (cfg.active_preset_id.clone(), all_presets(&cfg))
@@ -141,11 +177,48 @@ async fn get_state(State(state): State<AppState>) -> Json<StateResponse> {
         telemetry,
         soundboard_config,
         soundboard_pads,
+        music_config,
+        autostart_enabled: autostart::is_enabled(),
+        platform: std::env::consts::OS.to_string(),
     })
 }
 
 async fn get_devices() -> Json<DeviceList> {
     Json(enumerate_devices())
+}
+
+async fn get_network(State(state): State<AppState>) -> Json<serde_json::Value> {
+    let lan_ip = local_ip_address::local_ip()
+        .map(|ip| ip.to_string())
+        .unwrap_or_else(|_| "127.0.0.1".to_string());
+    let deck_url = format!("http://{lan_ip}:{}/#deck", state.port);
+    Json(serde_json::json!({
+        "lan_ip": lan_ip,
+        "port": state.port,
+        "deck_url": deck_url,
+    }))
+}
+
+async fn get_autostart() -> Json<serde_json::Value> {
+    Json(serde_json::json!({
+        "enabled": autostart::is_enabled(),
+        "supported": cfg!(target_os = "windows"),
+    }))
+}
+
+async fn set_autostart(Json(req): Json<AutostartRequest>) -> impl IntoResponse {
+    match autostart::set_enabled(req.enabled) {
+        Ok(()) => (
+            StatusCode::OK,
+            Json(serde_json::json!({ "enabled": autostart::is_enabled() })),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e })),
+        )
+            .into_response(),
+    }
 }
 
 async fn update_params(
@@ -175,6 +248,21 @@ async fn update_routing(
     }
 
     (StatusCode::OK, Json(routing))
+}
+
+async fn reset_lufs(State(state): State<AppState>) -> impl IntoResponse {
+    state.engine.reset_lufs();
+    StatusCode::OK
+}
+
+async fn calibrate_start(State(state): State<AppState>) -> impl IntoResponse {
+    state.engine.start_calibration();
+    StatusCode::OK
+}
+
+async fn calibrate_cancel(State(state): State<AppState>) -> impl IntoResponse {
+    state.engine.cancel_calibration();
+    StatusCode::OK
 }
 
 async fn save_preset(
@@ -306,6 +394,39 @@ async fn test_record_play(
     StatusCode::OK
 }
 
+async fn studio_record_start(
+    State(state): State<AppState>,
+    req: Option<Json<StudioRecStartRequest>>,
+) -> impl IntoResponse {
+    let dual = req.map(|j| j.dual_track).unwrap_or(true);
+    match state.engine.start_studio_recording(dual) {
+        Ok(file) => (
+            StatusCode::OK,
+            Json(serde_json::json!({ "file": file })),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": e })),
+        )
+            .into_response(),
+    }
+}
+
+async fn studio_record_stop(State(state): State<AppState>) -> impl IntoResponse {
+    state.engine.stop_studio_recording();
+    StatusCode::OK
+}
+
+async fn studio_record_open_folder() -> impl IntoResponse {
+    let dir = recordings_dir();
+    let _ = open::that(&dir);
+    (
+        StatusCode::OK,
+        Json(serde_json::json!({ "path": dir.display().to_string() })),
+    )
+}
+
 async fn soundboard_trigger(
     State(state): State<AppState>,
     Json(req): Json<TriggerRequest>,
@@ -375,12 +496,74 @@ async fn soundboard_clear_pad_audio(
     (StatusCode::OK, Json(serde_json::json!({ "pads": pads })))
 }
 
+async fn music_play(State(state): State<AppState>) -> impl IntoResponse {
+    state.engine.music_play();
+    StatusCode::OK
+}
+
+async fn music_pause(State(state): State<AppState>) -> impl IntoResponse {
+    state.engine.music_pause();
+    StatusCode::OK
+}
+
+async fn music_update_config(
+    State(state): State<AppState>,
+    Json(mut cfg_in): Json<MusicDeckConfig>,
+) -> impl IntoResponse {
+    cfg_in.volume = cfg_in.volume.clamp(0.0, 1.5);
+    cfg_in.duck_depth_db = cfg_in.duck_depth_db.clamp(-24.0, -3.0);
+    cfg_in.duck_release_ms = cfg_in.duck_release_ms.clamp(120.0, 1200.0);
+    state.engine.set_music_config(cfg_in.clone());
+    if let Ok(mut cfg) = state.config.lock() {
+        cfg.music_config = cfg_in.clone();
+        let _ = save_config(&cfg);
+    }
+    (StatusCode::OK, Json(cfg_in))
+}
+
+async fn music_upload(
+    State(state): State<AppState>,
+    Query(query): Query<PadAudioQuery>,
+    body: Bytes,
+) -> impl IntoResponse {
+    let name = query.name.unwrap_or_else(|| "Custom Music Bed".to_string());
+    match state.engine.set_music_wav(name, body.to_vec()) {
+        Ok(clean) => {
+            if let Ok(mut cfg) = state.config.lock() {
+                cfg.music_track_name = Some(clean.clone());
+                let _ = save_config(&cfg);
+            }
+            (
+                StatusCode::OK,
+                Json(serde_json::json!({ "track_name": clean })),
+            )
+                .into_response()
+        }
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": e })),
+        )
+            .into_response(),
+    }
+}
+
+async fn music_restore_builtin(State(state): State<AppState>) -> impl IntoResponse {
+    state.engine.restore_music_builtin();
+    if let Ok(mut cfg) = state.config.lock() {
+        cfg.music_track_name = None;
+        let _ = save_config(&cfg);
+    }
+    StatusCode::OK
+}
+
 async fn open_vbcable_download() -> impl IntoResponse {
-    let _ = open::that("https://vb-audio.com/Cable/");
-    (
-        StatusCode::OK,
-        Json(serde_json::json!({ "url": "https://vb-audio.com/Cable/" })),
-    )
+    let url = if cfg!(target_os = "macos") {
+        "https://existential.audio/blackhole/"
+    } else {
+        "https://vb-audio.com/Cable/"
+    };
+    let _ = open::that(url);
+    (StatusCode::OK, Json(serde_json::json!({ "url": url })))
 }
 
 async fn ws_telemetry(

@@ -4,6 +4,7 @@ use super::deesser::DeEsser;
 use super::denoise::AiDenoiser;
 use super::gate::NoiseGate;
 use super::limiter::LookaheadLimiter;
+use super::loudness::LufsMeter;
 use super::params::{
     db_to_lin, lin_to_db, DspParams, EqFilterType, TestRecorderMode, TestRecorderState,
     BLOCK_SIZE, SAMPLE_RATE,
@@ -29,7 +30,11 @@ pub struct BlockTelemetry {
     pub deesser_gr_db: f32,
     pub comp_gr_db: f32,
     pub limiter_gr_db: f32,
+    pub momentary_lufs: f32,
+    pub short_term_lufs: f32,
+    pub integrated_lufs: f32,
     pub clip_prevented: bool,
+    pub raw_block: [f32; BLOCK_SIZE],
     pub recorder: TestRecorderState,
 }
 
@@ -149,6 +154,7 @@ pub struct DspChain {
     reverb: ReverbFx,
     delay: EchoDelay,
     limiter: LookaheadLimiter,
+    lufs: LufsMeter,
     pre_spectrum: SpectrumAnalyzer,
     post_spectrum: SpectrumAnalyzer,
     pub recorder: TestRecorder,
@@ -174,6 +180,7 @@ impl DspChain {
             reverb: ReverbFx::new(),
             delay: EchoDelay::new(),
             limiter: LookaheadLimiter::new(),
+            lufs: LufsMeter::new(),
             pre_spectrum: SpectrumAnalyzer::new(),
             post_spectrum: SpectrumAnalyzer::new(),
             recorder: TestRecorder::new(),
@@ -335,6 +342,7 @@ impl DspChain {
 
         let output_rms_db = lin_to_db((out_sum_sq / BLOCK_SIZE as f32).sqrt());
         let output_peak_db = lin_to_db(out_peak);
+        let (momentary_lufs, short_term_lufs, integrated_lufs) = self.lufs.process_block(samples);
         self.post_spectrum.push_samples(samples);
 
         BlockTelemetry {
@@ -350,9 +358,17 @@ impl DspChain {
             deesser_gr_db,
             comp_gr_db,
             limiter_gr_db,
+            momentary_lufs,
+            short_term_lufs,
+            integrated_lufs,
             clip_prevented,
+            raw_block: self.raw_copy,
             recorder: self.recorder.state(),
         }
+    }
+
+    pub fn reset_lufs(&mut self) {
+        self.lufs.reset();
     }
 
     pub fn compute_spectra(&mut self) -> (Vec<f32>, Vec<f32>) {
@@ -723,5 +739,81 @@ mod tests {
             "1s of full DSP (all paid FX on) took {:?} in debug build",
             elapsed
         );
+    }
+
+    #[test]
+    fn lufs_meter_calibration_and_reset() {
+        let mut meter = LufsMeter::new();
+        let mut phase = 0.0;
+        // 1 kHz sine at 0.5 amplitude (~ -6.02 dBFS peak, -9.03 dBFS RMS -> ~ -9.0 LUFS)
+        let mut last_m = -70.0;
+        for _ in 0..60 {
+            let block = sine_block(1000.0, 0.5, &mut phase);
+            let (m, _st, _i) = meter.process_block(&block);
+            last_m = m;
+        }
+        assert!(
+            (last_m + 9.0).abs() < 1.5,
+            "expected ~-9 LUFS for 0.5amp 1kHz sine, got {last_m}"
+        );
+        meter.reset();
+        assert_eq!(meter.integrated_lufs, -70.0);
+    }
+
+    #[test]
+    fn calibration_wizard_computes_sane_tuning() {
+        use crate::dsp::calibration::compute_calibrated_params;
+        let base = factory_presets()[0].params.clone();
+        // Noisy room (-48 dB floor) and quiet mic (-34 dB RMS, -18 dB peak)
+        let tuned = compute_calibrated_params(&base, -48.0, -34.0, -18.0);
+        assert!(tuned.input_gain_db > 8.0, "expected positive trim for quiet mic, got {}", tuned.input_gain_db);
+        assert!(tuned.denoise.strength >= 0.75, "expected stronger denoise in noisy room");
+        assert!(tuned.gate.enabled && tuned.gate.threshold_db >= -56.0 && tuned.gate.threshold_db <= -28.0);
+    }
+
+    #[test]
+    fn music_deck_auto_ducking_attenuates_on_speech() {
+        use crate::dsp::music_deck::{MusicDeck, MusicDeckConfig};
+        let cfg = MusicDeckConfig {
+            volume: 0.6,
+            loop_enabled: true,
+            route_to_mic: true,
+            route_to_monitor: true,
+            ducking_enabled: true,
+            duck_depth_db: -15.0,
+            duck_release_ms: 250.0,
+        };
+        let mut deck = MusicDeck::new(cfg, None);
+        deck.play();
+        let mut buf = [0.0_f32; BLOCK_SIZE];
+        let st_open = deck.render_block(&mut buf, false);
+        assert!(st_open.playing && st_open.duck_gr_db > -0.5);
+
+        let mut ducked_gr = 0.0_f32;
+        for _ in 0..25 {
+            let st = deck.render_block(&mut buf, true);
+            ducked_gr = st.duck_gr_db;
+        }
+        assert!(ducked_gr < -10.0, "expected music deck auto-ducking < -10 dB, got {ducked_gr}");
+    }
+
+    #[test]
+    fn studio_wav_recorder_writes_valid_wav() {
+        use crate::dsp::soundboard::decode_wav_to_48k_mono;
+        use crate::dsp::wav_recorder::StudioWavRecorder;
+        let tmp_dir = std::env::temp_dir().join("waveforge_test_rec");
+        let mut rec = StudioWavRecorder::new(tmp_dir.clone());
+        let name = rec.start(false).expect("start wav recording");
+        let mut phase = 0.0;
+        for _ in 0..10 {
+            let b = sine_block(440.0, 0.3, &mut phase);
+            rec.push_block(&b, &b);
+        }
+        rec.stop();
+        let path = tmp_dir.join(name);
+        let bytes = std::fs::read(&path).expect("read recorded wav");
+        let decoded = decode_wav_to_48k_mono(&bytes).expect("valid recorded wav header & pcm");
+        assert_eq!(decoded.len(), BLOCK_SIZE * 10);
+        let _ = std::fs::remove_dir_all(&tmp_dir);
     }
 }

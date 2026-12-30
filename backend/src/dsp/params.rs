@@ -952,6 +952,10 @@ impl Default for TestRecorderState {
     }
 }
 
+use super::calibration::CalibrationState;
+use super::music_deck::MusicDeckState;
+use super::wav_recorder::StudioRecorderState;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TelemetryFrame {
     pub input_rms_db: f32,
@@ -963,6 +967,12 @@ pub struct TelemetryFrame {
     pub dereverb_gr_db: f32,
     #[serde(default)]
     pub auto_level_gain_db: f32,
+    #[serde(default)]
+    pub momentary_lufs: f32,
+    #[serde(default)]
+    pub short_term_lufs: f32,
+    #[serde(default)]
+    pub integrated_lufs: f32,
     pub gate_open: bool,
     pub gate_gr_db: f32,
     pub deesser_gr_db: f32,
@@ -980,6 +990,12 @@ pub struct TelemetryFrame {
     pub recorder: TestRecorderState,
     #[serde(default)]
     pub active_soundboard_pads: Vec<String>,
+    #[serde(default)]
+    pub music: MusicDeckState,
+    #[serde(default)]
+    pub studio_recorder: StudioRecorderState,
+    #[serde(default)]
+    pub calibration: CalibrationState,
 }
 
 impl Default for TelemetryFrame {
@@ -992,6 +1008,9 @@ impl Default for TelemetryFrame {
             vad_probability: 0.0,
             dereverb_gr_db: 0.0,
             auto_level_gain_db: 0.0,
+            momentary_lufs: -70.0,
+            short_term_lufs: -70.0,
+            integrated_lufs: -70.0,
             gate_open: false,
             gate_gr_db: 0.0,
             deesser_gr_db: 0.0,
@@ -1008,6 +1027,9 @@ impl Default for TelemetryFrame {
             last_error: None,
             recorder: TestRecorderState::default(),
             active_soundboard_pads: Vec::new(),
+            music: MusicDeckState::default(),
+            studio_recorder: StudioRecorderState::default(),
+            calibration: CalibrationState::default(),
         }
     }
 }

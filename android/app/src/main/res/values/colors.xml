@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="obsidian_950">#07090D</color>
+    <color name="obsidian_900">#0B0E14</color>
+    <color name="obsidian_800">#151A25</color>
+    <color name="obsidian_700">#232C3D</color>
+    <color name="accent_cyan">#22D3EE</color>
+    <color name="accent_emerald">#34D399</color>
+    <color name="accent_rose">#FB7185</color>
+    <color name="accent_amber">#FBBF24</color>
+    <color name="text_primary">#F1F5F9</color>
+    <color name="text_muted">#94A3B8</color>
+</resources>

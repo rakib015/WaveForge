@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.WaveForge" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/accent_cyan</item>
+        <item name="colorSecondary">@color/accent_emerald</item>
+        <item name="android:windowBackground">@color/obsidian_950</item>
+        <item name="android:statusBarColor">@color/obsidian_900</item>
+        <item name="android:navigationBarColor">@color/obsidian_900</item>
+    </style>
+</resources>

@@ -140,6 +140,46 @@ export interface SoundboardPadInfo {
   has_audio: boolean;
 }
 
+export interface MusicDeckConfig {
+  volume: number;
+  loop_enabled: boolean;
+  route_to_mic: boolean;
+  route_to_monitor: boolean;
+  ducking_enabled: boolean;
+  duck_depth_db: number;
+  duck_release_ms: number;
+}
+
+export interface MusicDeckState {
+  playing: boolean;
+  track_name: string;
+  is_custom: boolean;
+  position_seconds: number;
+  duration_seconds: number;
+  duck_gr_db: number;
+}
+
+export interface StudioRecorderState {
+  recording: boolean;
+  dual_track: boolean;
+  elapsed_seconds: number;
+  last_file: string | null;
+  output_dir: string;
+  error: string | null;
+}
+
+export type CalibrationStage = 'idle' | 'measuring_noise' | 'measuring_speech' | 'complete';
+
+export interface CalibrationState {
+  stage: CalibrationStage;
+  progress: number;
+  remaining_seconds: number;
+  noise_floor_db: number;
+  speech_rms_db: number;
+  speech_peak_db: number;
+  message: string;
+}
+
 export interface RoutingConfig {
   input_device: string | null;
   virtual_output_device: string | null;
@@ -149,6 +189,7 @@ export interface RoutingConfig {
 }
 
 export interface DeviceList {
+  platform: string;
   inputs: string[];
   outputs: string[];
   default_input: string | null;
@@ -177,6 +218,9 @@ export interface TelemetryFrame {
   vad_probability: number;
   dereverb_gr_db: number;
   auto_level_gain_db: number;
+  momentary_lufs: number;
+  short_term_lufs: number;
+  integrated_lufs: number;
   gate_open: boolean;
   gate_gr_db: number;
   deesser_gr_db: number;
@@ -193,6 +237,15 @@ export interface TelemetryFrame {
   last_error: string | null;
   recorder: TestRecorderState;
   active_soundboard_pads: string[];
+  music: MusicDeckState;
+  studio_recorder: StudioRecorderState;
+  calibration: CalibrationState;
+}
+
+export interface NetworkInfo {
+  lan_ip: string;
+  port: number;
+  deck_url: string;
 }
 
 export interface AppStateResponse {
@@ -204,4 +257,7 @@ export interface AppStateResponse {
   telemetry: TelemetryFrame;
   soundboard_config: SoundboardConfig;
   soundboard_pads: SoundboardPadInfo[];
+  music_config: MusicDeckConfig;
+  autostart_enabled: boolean;
+  platform: string;
 }

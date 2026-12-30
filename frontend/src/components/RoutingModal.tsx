@@ -1,4 +1,13 @@
-import { Cable, CheckCircle2, ExternalLink, Headphones, Mic, RefreshCw, X } from 'lucide-react';
+import {
+  Cable,
+  CheckCircle2,
+  ExternalLink,
+  Headphones,
+  Mic,
+  RefreshCw,
+  Rocket,
+  X,
+} from 'lucide-react';
 import { openVbCableDownload } from '../api';
 import type { DeviceList, RoutingConfig, TelemetryFrame } from '../types';
 
@@ -7,6 +16,8 @@ interface RoutingModalProps {
   routing: RoutingConfig;
   devices: DeviceList;
   telemetry: TelemetryFrame;
+  autostartEnabled: boolean;
+  onToggleAutostart: (next: boolean) => void;
   onClose: () => void;
   onRefreshDevices: () => void;
   onApplyRouting: (next: RoutingConfig) => void;
@@ -17,16 +28,21 @@ export function RoutingModal({
   routing,
   devices,
   telemetry,
+  autostartEnabled,
+  onToggleAutostart,
   onClose,
   onRefreshDevices,
   onApplyRouting,
 }: RoutingModalProps) {
   if (!open) return null;
 
+  const isMac = devices.platform === 'macos';
+  const cableName = isMac ? 'BlackHole 2ch' : 'VB-Audio Virtual Cable';
+  const cableOut = isMac ? 'BlackHole 2ch' : 'CABLE Output';
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
       <div className="w-full max-w-2xl rounded-2xl border border-obsidian-700 bg-obsidian-900 shadow-2xl overflow-hidden">
-        {/* Header */}
         <div className="flex items-center justify-between border-b border-obsidian-800 px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <Cable className="h-4.5 w-4.5 text-cyan-300" />
@@ -35,7 +51,9 @@ export function RoutingModal({
                 Audio Routing &amp; Virtual Microphone Setup
               </h2>
               <p className="text-[11px] text-slate-400">
-                Replace Elgato Wave Link completely using free VB-Cable routing
+                {isMac
+                  ? 'macOS CoreAudio + BlackHole virtual mic routing'
+                  : 'Windows WASAPI + free VB-Cable routing (replaces Elgato Wave Link)'}
               </p>
             </div>
           </div>
@@ -55,9 +73,7 @@ export function RoutingModal({
           </div>
         </div>
 
-        {/* Body */}
         <div className="space-y-4 p-5">
-          {/* Device selectors */}
           <div className="space-y-3">
             <label className="block space-y-1">
               <div className="flex items-center justify-between text-xs">
@@ -91,7 +107,7 @@ export function RoutingModal({
             <label className="block space-y-1">
               <div className="flex items-center justify-between text-xs">
                 <span className="flex items-center gap-1.5 font-semibold text-slate-200">
-                  <Cable className="h-3.5 w-3.5 text-cyan-400" /> Virtual Mic Output (for Discord / OBS / Calls)
+                  <Cable className="h-3.5 w-3.5 text-cyan-400" /> Virtual Mic Output (Discord / OBS / Zoom)
                 </span>
                 <span
                   className={`text-[10px] font-mono ${
@@ -108,7 +124,7 @@ export function RoutingModal({
                 }
                 className="h-9 w-full rounded-lg bg-obsidian-950 px-3 text-xs text-slate-100 ring-1 ring-obsidian-700 focus:outline-none focus:ring-cyan-400/60"
               >
-                <option value="">-- None (Monitor / Test Only) --</option>
+                <option value="">-- None (Monitor / Record Only) --</option>
                 {devices.outputs.map((name) => (
                   <option key={name} value={name}>
                     {name}
@@ -123,7 +139,7 @@ export function RoutingModal({
                   <Headphones className="h-3.5 w-3.5 text-purple-400" /> Headphone Monitor Output
                 </span>
                 <span className="text-[10px] font-mono text-slate-400">
-                  {routing.monitor_enabled ? 'MONITOR ON' : 'MONITOR OFF'}
+                  {routing.monitor_enabled ? 'MIC SIDETONE ON' : 'MIC SIDETONE OFF'}
                 </span>
               </div>
               <select
@@ -143,15 +159,42 @@ export function RoutingModal({
             </label>
           </div>
 
-          {/* VB-Cable Status Banner */}
+          {!isMac && (
+            <div className="flex items-center justify-between rounded-xl bg-obsidian-850 px-3.5 py-2.5 ring-1 ring-obsidian-700">
+              <div className="flex items-center gap-2.5 text-xs">
+                <Rocket className="h-4 w-4 text-cyan-300" />
+                <div>
+                  <div className="font-semibold text-slate-200">Start with Windows</div>
+                  <div className="text-[10px] text-slate-400">
+                    Global mute hotkey <span className="font-mono text-cyan-300">Ctrl+Shift+M</span> works in every game &amp; app
+                  </div>
+                </div>
+              </div>
+              <button
+                onClick={() => onToggleAutostart(!autostartEnabled)}
+                className={`h-5 w-9 rounded-full p-0.5 transition ring-1 ${
+                  autostartEnabled
+                    ? 'bg-emerald-500/25 ring-emerald-400/50'
+                    : 'bg-obsidian-950 ring-obsidian-700'
+                }`}
+              >
+                <div
+                  className={`h-3.5 w-3.5 rounded-full transition-transform ${
+                    autostartEnabled ? 'translate-x-4 bg-emerald-400' : 'translate-x-0 bg-slate-500'
+                  }`}
+                />
+              </button>
+            </div>
+          )}
+
           {devices.vb_cable_installed ? (
             <div className="flex items-center gap-3 rounded-xl bg-emerald-500/10 p-3.5 ring-1 ring-emerald-500/30">
               <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
               <div className="text-xs text-emerald-200">
-                <div className="font-semibold">VB-Cable Detected!</div>
+                <div className="font-semibold">{cableName} Detected!</div>
                 <div className="text-emerald-300/80">
-                  Select <span className="font-mono">{devices.vb_cable_output_name}</span> above, then pick{' '}
-                  <span className="font-mono">CABLE Output</span> as your microphone in Discord, OBS, or Zoom.
+                  Route output to <span className="font-mono">{devices.vb_cable_output_name}</span>, then choose{' '}
+                  <span className="font-mono">{cableOut}</span> as your microphone in Discord, OBS, or Zoom.
                 </div>
               </div>
             </div>
@@ -159,42 +202,20 @@ export function RoutingModal({
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-500/10 p-3.5 ring-1 ring-amber-500/30">
               <div className="space-y-0.5 text-xs">
                 <div className="font-semibold text-amber-200">
-                  Free VB-Cable not installed yet
+                  Free {cableName} not installed yet
                 </div>
                 <div className="text-amber-300/80">
-                  Install the free VB-Audio Virtual Cable (one-time 2-minute setup) so Discord, OBS, and games see WaveForge as a microphone.
+                  One-time free install so Discord, OBS, Zoom, and games see WaveForge as a microphone.
                 </div>
               </div>
               <button
                 onClick={() => void openVbCableDownload()}
                 className="flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-obsidian-950 hover:bg-amber-300 transition shrink-0"
               >
-                Download VB-Cable <ExternalLink className="h-3.5 w-3.5" />
+                Download {isMac ? 'BlackHole' : 'VB-Cable'} <ExternalLink className="h-3.5 w-3.5" />
               </button>
             </div>
           )}
-
-          {/* Setup Checklist */}
-          <div className="rounded-xl bg-obsidian-950/90 p-3.5 ring-1 ring-obsidian-800 space-y-2 text-[11px] text-slate-300">
-            <div className="font-bold uppercase tracking-wider text-slate-400 text-[10px]">
-              Quick Setup Guide
-            </div>
-            <ol className="list-decimal list-inside space-y-1 text-slate-400">
-              <li>
-                In <strong className="text-slate-200">WaveForge</strong>, set Input to{' '}
-                <span className="font-mono text-cyan-300">Mic In (Elgato Wave Neo)</span> and Virtual Output to{' '}
-                <span className="font-mono text-cyan-300">CABLE Input (VB-Audio Virtual Cable)</span>.
-              </li>
-              <li>
-                In <strong className="text-slate-200">Discord</strong> → Voice &amp; Video, set Input Device to{' '}
-                <span className="font-mono text-emerald-300">CABLE Output</span> and turn off Discord Krisp/Noise Suppression (WaveForge already runs AI RNNoise!).
-              </li>
-              <li>
-                In <strong className="text-slate-200">OBS / Zoom / Games</strong>, select{' '}
-                <span className="font-mono text-emerald-300">CABLE Output</span> as your mic — every app gets your studio voice automatically.
-              </li>
-            </ol>
-          </div>
         </div>
       </div>
     </div>

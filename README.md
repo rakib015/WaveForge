@@ -1,208 +1,216 @@
 <div align="center">
 
-# 🎙️ WaveForge Studio
+<img src="./docs/banner.svg" alt="WaveForge Studio v1.5.0 — Free Cross-Platform Studio Microphone Processor" width="100%"/>
 
-**Free, zero-paywall, low-latency Windows studio microphone processor & Elgato Wave Link replacement.**
+<br/>
 
-Engineered in **Rust + React** into a single **4.55 MB** portable executable — built for the **Elgato Wave Neo** and compatible with *any* Windows microphone.
+[![Release v1.5.0](https://img.shields.io/github/v/release/rakib015/WaveForge?style=for-the-badge&color=22d3ee&label=Release)](https://github.com/rakib015/WaveForge/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/rakib015/WaveForge/total?style=for-the-badge&color=34d399)](https://github.com/rakib015/WaveForge/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-a78bfa?style=for-the-badge)](./LICENSE)
+[![Built with Rust](https://img.shields.io/badge/Built%20With-Rust%20%2B%20React%20%2B%20Kotlin-f97316?style=for-the-badge&logo=rust)](#architecture)
+[![Price: $0 Forever](https://img.shields.io/badge/Price-%240%20Forever-fbbf24?style=for-the-badge)](#-why-waveforge)
 
-[![Release v1.0.0](https://img.shields.io/badge/release-v1.0.0-22d3ee?style=for-the-badge&logo=github)](https://github.com/rakib015/WaveForge/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-34d399?style=for-the-badge)](./LICENSE)
-[![Platform: Windows 10/11](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?style=for-the-badge&logo=windows)](https://github.com/rakib015/WaveForge/releases/latest)
-[![Latency: ~19ms](https://img.shields.io/badge/latency-~19%20ms-a78bfa?style=for-the-badge)](#architecture)
-[![Price: Free & Local](https://img.shields.io/badge/price-%240%20Forever-fbbf24?style=for-the-badge)](#why-waveforge)
+**One tiny, open-source, zero-paywall app that replaces Elgato Wave Link, paid Marketplace plugins, and even your Stream Deck — across Windows, macOS, and Android.**
 
-[![Rust](https://img.shields.io/badge/Rust-WASAPI%20%2B%20Lock--Free%20DSP-dea584?style=flat-square&logo=rust)](./backend)
-[![React](https://img.shields.io/badge/React%2018-TypeScript%20%2B%20Tailwind-61dafb?style=flat-square&logo=react)](./frontend)
-[![RNNoise](https://img.shields.io/badge/AI%20Denoise-RNNoise%20(Local)-2dd4bf?style=flat-square)](#1-studio-voice-tab)
-[![Single Binary](https://img.shields.io/badge/Binary-4.55%20MB%20Portable-emerald?style=flat-square)](https://github.com/rakib015/WaveForge/releases/latest)
-
-[⬇️ **Download v1.0.0 (`waveforge.exe`)**](https://github.com/rakib015/WaveForge/releases/latest) · [✨ Features](#-features) · [🔄 Signal Flow](#-real-time-signal-flow) · [🚀 Quick Start](#-quick-start) · [🔌 Discord & OBS Setup](#-virtual-mic-setup-discord--obs--zoom)
+[⬇️ **Download v1.5.0**](#-downloads-windows--macos--android) · [📸 **Screenshots**](#-screenshots) · [✨ **Features**](#-whats-inside-v150) · [🔄 **Signal Flow**](#-real-time-signal-flow) · [📱 **Wireless Stream Deck**](#-wireless-stream-deck--android) · [🔌 **Discord / OBS Setup**](#-virtual-mic-setup)
 
 </div>
 
 ---
 
-## Why WaveForge?
+## ⬇️ Downloads (Windows, macOS & Android)
 
-Elgato Wave Link locks key voice tools, creative FX, and plugins behind Marketplace paywalls, accounts, and license keys. **WaveForge Studio** gives you studio-grade vocal processing, real-time AI denoising, voice changing, reverb/echo, and a 12-pad soundboard in **one tiny local Windows app — completely free forever.**
+Every release is automatically compiled and published by **GitHub Actions** with verified `SHA256SUMS.txt`.
 
-| Capability | Elgato Ecosystem | **WaveForge Studio** |
-| :--- | :---: | :---: |
-| **AI Noise Removal + Room De-Reverb + Clarity** | Voice Focus — **$49.99** *(standalone)* | **Voice Focus Pro — $0** *(RNNoise + De-Reverb + Exciter + Auto-Leveler)* |
-| **Real-Time Pitch Shifter & Voice Morpher** | Morphento **$34.99** / Just Pitch **$14.99** | **Dual-Tap Hann Pitch Shifter (±12 st) — $0** |
-| **Demon / Character Voice Changer** | DemonicFX — **$14.99** | **9 Instant Character Presets — $0** |
-| **Studio Reverb & Spatial Echo** | ReverbFX — **$14.99** | **Freeverb (6 spaces) + Analog Delay — $0** |
-| **Stream Soundboard** | Paid Marketplace packs / hardware | **12-Pad Polyphonic Soundboard (8 built-in + custom MP3/WAV/OGG/M4A) — $0** |
-| **5-Band Parametric EQ + Live Spectrum** | Separate plugins | **Interactive 60 FPS Dual Pre/Post FFT EQ — $0** |
-| **De-Esser, Gate, Compressor & ClipGuard** | Separate VST chain | **Built-in 48 kHz Lock-Free DSP Chain — $0** |
-| **Account / Cloud / Telemetry / DRM** | Required for Marketplace | **None — 100% Local & Offline** |
-| **Footprint** | Multi-hundred MB installer + background services | **Single 4.55 MB portable `.exe`** |
+| Platform | Binary | Install |
+| :--- | :--- | :--- |
+| **Windows 10 / 11 (x64)** | [`WaveForge-v1.5.0-Windows-x64.exe`](https://github.com/rakib015/WaveForge/releases/latest) | Single portable `.exe` (~4.8 MB) — double-click and go! |
+| **macOS Apple Silicon (M1–M4)** | [`WaveForge-v1.5.0-macOS-AppleSilicon.tar.gz`](https://github.com/rakib015/WaveForge/releases/latest) | Extract `WaveForge Studio.app` (CoreAudio + BlackHole ready) |
+| **macOS Intel (x64)** | [`WaveForge-v1.5.0-macOS-Intel.tar.gz`](https://github.com/rakib015/WaveForge/releases/latest) | Extract `WaveForge Studio.app` |
+| **Android 8.0+ (APK)** | [`WaveForge-v1.5.0-Android.apk`](https://github.com/rakib015/WaveForge/releases/latest) | Wireless Stream Deck remote + Portable USB-C / Phone Mic Studio |
+
+> [!TIP]
+> **Yes, it is built on Rust!** The entire 48 kHz real-time DSP engine, RNNoise AI neural noise filter, LUFS loudness meter, pitch shifter, reverb, soundboard, music auto-ducker, WAV recorder, and HTTP/WebSocket server are written in **pure Rust** with zero mutexes or heap allocations inside the audio loop (~19 ms latency).
+
+---
+
+## 📸 Screenshots
+
+### 1. Studio Voice — Interactive 5-Band EQ, 60 FPS FFT Spectrum & BS.1770 LUFS Meter
+<img src="./docs/screenshots/studio-voice.png" alt="WaveForge Studio Voice Tab" width="100%"/>
+
+<br/>
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <b>2. Voice FX & Space</b> *(DemonicFX, Pitch, Reverb, Echo)*<br/><br/>
+      <img src="./docs/screenshots/voice-fx.png" alt="WaveForge Voice FX and ReverbFX Tab" width="100%"/>
+    </td>
+    <td width="50%" align="center">
+      <b>3. 12-Pad Stream Soundboard</b> *(Hotkeys + Drag & Drop)*<br/><br/>
+      <img src="./docs/screenshots/soundboard.png" alt="WaveForge 12-Pad Soundboard Tab" width="100%"/>
+    </td>
+  </tr>
+  <tr>
+    <td width="65%" align="center">
+      <b>4. Music Bed + Auto-Ducking & Unlimited WAV Recorder</b><br/><br/>
+      <img src="./docs/screenshots/music-recorder.png" alt="WaveForge Music Deck and Studio WAV Recorder" width="100%"/>
+    </td>
+    <td width="35%" align="center">
+      <b>5. Wireless Mobile Stream Deck (QR)</b><br/><br/>
+      <img src="./docs/screenshots/mobile-deck.png" alt="WaveForge Wireless Mobile Stream Deck" width="76%"/>
+    </td>
+  </tr>
+</table>
+
+---
+
+## 💎 Why WaveForge?
+
+Instead of spending **$265+** on separate subscriptions, Marketplace plugins, and hardware controllers, WaveForge Studio ships **everything built in — 100% free, local, and open source.**
+
+| Feature | Paid Commercial Equivalent | **WaveForge Studio v1.5.0** |
+| :--- | :--- | :---: |
+| **AI Noise Removal + De-Reverb + Clarity** | Elgato Voice Focus — **$49.99** | **Included — $0** |
+| **Real-Time Pitch Shifter & Morpher** | Morphento **$34.99** + Just Pitch **$14.99** | **Included — $0** |
+| **Demon / Character Voice Changer** | DemonicFX — **$14.99** + Mods | **9 Presets — $0** |
+| **Studio Reverb & Echo Delay** | ReverbFX — **$14.99** | **6 Spaces + Analog Delay — $0** |
+| **Stream Soundboard** | Paid SFX packs + Hardware | **12 Pads (8 built-in + custom) — $0** |
+| **Wireless Touch Stream Deck** | Stream Deck Mini/Mobile — **$59.99+** | **QR LAN Deck + Android App — $0** |
+| **Broadcast LUFS Loudness Meter** | Paid DAW metering VST — **$29+** | **ITU-R BS.1770-4 — $0** |
+| **Auto-Ducking Music Bed + WAV Recorder** | Paid broadcast mixer | **Built-in Lo-Fi + Sidechain — $0** |
+| **5-Second Auto-Tune Mic Calibration** | Manual tuning / paid wizards | **One-Click Wizard — $0** |
+| **Accounts / Telemetry / DRM / Cloud** | Required for Marketplace | **None — 100% Offline** |
+
+---
+
+## ✨ What's Inside v1.5.0
+
+- **🎙️ Voice Focus Pro** — Local pure-Rust **RNNoise** neural denoising + dual-envelope **Room De-Reverb** + **Studio Clarity Exciter** + **Vocal Warmth** + VAD-gated **Broadcast Auto-Leveler**.
+- **📊 ITU-R BS.1770-4 Broadcast LUFS Meter** — Real K-weighted **Short-Term (3 s)** and **Integrated** loudness meters targeting YouTube/Twitch (`-14 LUFS`) & Podcasts (`-16 LUFS`).
+- **🪄 5-Second "Auto-Tune My Mic" Wizard** — Measures 2 s of ambient room noise + 3 s of your voice, then automatically sets Input Trim, Noise Gate threshold, RNNoise strength, Compressor, and Auto-Leveler.
+- **🎛️ Interactive 5-Band Parametric EQ & 60 FPS Dual FFT Spectrum** — Pre-FX & Post-FX 2048-pt Hann FFT, drag nodes for frequency/gain, scroll wheel for Q, double-click to reset, plus draggable HPF node.
+- **🛡️ Precision Dynamics** — High-Pass Filter (12/24 dB/oct), Hysteresis Noise Gate, Split-Band De-Esser (w/ solo sibilance listen), Soft-Knee Broadcast Compressor (w/ auto-makeup), and **3 ms ClipGuard Lookahead Limiter**.
+- **👹 Voice FX & Space** — Dual-tap Hann Pitch Shifter (±12 st), Sub-Octave (−12 st) blend, Drive/Grit, Ring Mod, 8-Bit Crusher, LFO Wobble, Tactical Radio Bandpass, **9 instant presets** (*DemonicFX*, *Tactical Radio*, *Cyber Robot*, *Megaphone*, *Titan Giant*, *Helium*, *Alien Space*, *Retro 8-Bit*), **ReverbFX** (6 spaces), **Echo Delay**, and a top-bar **`Kill FX`** panic button.
+- **🎵 Background Music Bed + Sidechain Auto-Ducking** — Includes a built-in warm **Lo-Fi Ambient Chill** loop ready immediately + drag-and-drop custom MP3/WAV/OGG/M4A (up to 3 min). Smoothly ducks music (−3 to −24 dB) whenever you speak, then glides back up during pauses!
+- **🔴 Unlimited 48 kHz Studio WAV Voice Recorder** — Non-blocking disk-streaming 16-bit lossless PCM recording saved to `~/Documents/WaveForge Recordings/` with optional `_raw.wav` unprocessed backup track.
+- **🎹 12-Pad Polyphonic Stream Soundboard** — 8 synthesized pro SFX (*Airhorn*, *Censor Beep*, *Ba-Dum-Tss*, *Sad Trombone*, *Dramatic Boom*, *Ding!*, *Buzzer*, *Level Up*) + 4 custom pads, drag-and-drop any audio file, hotkeys `1–9, 0, -, =`, `Esc` to Stop All, works even while mic is muted!
+- **📱 Wireless Stream Deck (`#deck` + QR Code)** — Scan a QR code from your desktop app with any phone/tablet on your Wi-Fi for instant touch control of Mute, Studio Record, Voice FX, Presets, Music Bed, and all 12 Soundboard pads.
+- **⌨️ Global Windows Mute Hotkey (`Ctrl+Shift+M`) + Start with Windows** — Works inside full-screen games, Discord, and OBS.
 
 ---
 
 ## 🔄 Real-Time Signal Flow
 
-Every audio sample runs locally at **48 kHz / 480-sample blocks (10 ms)** on a dedicated lock-free real-time thread using SPSC ring buffers (`ringbuf`) and atomic parameter snapshots (`arc-swap`) — zero mutexes or allocations in the DSP loop.
-
 ```mermaid
 flowchart LR
-    MIC["🎙️ Mic In\n(Elgato Wave Neo\nor any mic)"] --> TRIM["Input Trim\n& Polarity Ø"]
-    TRIM --> HPF["HPF\n12 / 24 dB/oct"]
-    HPF --> RNN["AI RNNoise\nDenoise + VAD"]
+    MIC["🎙️ Mic In\n(Wave Neo / Any Mic)"] --> TRIM["Trim & Ø"]
+    TRIM --> HPF["HPF\n12 / 24 dB"]
+    HPF --> RNN["AI RNNoise\n+ VAD"]
     RNN --> VF["Voice Focus Pro\nDe-Reverb · Clarity\nWarmth · Auto-Level"]
-    VF --> GATE["Noise Gate\nHysteresis"]
-    GATE --> EQ["5-Band\nParametric EQ"]
+    VF --> GATE["Noise Gate"]
+    GATE --> EQ["5-Band EQ\n+ 60 FPS FFT"]
     EQ --> DEESS["Split-Band\nDe-Esser"]
     DEESS --> COMP["Broadcast\nCompressor"]
-    COMP --> VFX["Voice FX\nPitch · Sub-Oct\nModulators"]
+    COMP --> VFX["Voice FX\nPitch · Sub-Oct\n9 Presets"]
     VFX --> SPACE["ReverbFX\n+ Echo Delay"]
-    SPACE --> LIM["ClipGuard\n3 ms Lookahead\nLimiter"]
-    LIM --> MUTE["Click-Free\nBypass & Mute"]
+    SPACE --> LIM["ClipGuard\n3 ms Limiter"]
+    LIM --> LUFS["BS.1770 LUFS\n+ Bypass / Mute"]
 
-    SB["🎛️ 12-Pad\nSoundboard\n(Post-Mute)"] -.->|To Mic| VOUT["🔊 Virtual Mic Output\n(VB-Cable → Discord / OBS)"]
-    SB -.->|To Headphones| MON["🎧 Monitor Output\n(Headphones)"]
-    MUTE --> VOUT
-    MUTE -->|If Mon On| MON
-    REC["⏺️ 10s Dual-Track\nA/B Mic Test"] -.->|Raw vs FX| MON
+    LUFS --> VOUT["🔊 Virtual Mic\n(VB-Cable / BlackHole)"]
+    LUFS -->|If Mon On| MON["🎧 Headphones"]
+    LUFS -.-> WAV["🔴 Unlimited\nWAV Recorder"]
+    SB["🎛️ 12-Pad\nSoundboard"] -.-> VOUT
+    SB -.-> MON
+    MUS["🎵 Music Bed\nAuto-Ducking"] -.-> VOUT
+    MUS -.-> MON
 ```
 
-> **Note:** The Soundboard is intentionally mixed **after** RNNoise, the Noise Gate, and the Mic Mute button — so sound effects never get stripped out as "noise" and still play even while your microphone is muted.
+---
+
+## 📱 Wireless Stream Deck & Android
+
+1. On your PC/Mac, click the **`Deck`** button in WaveForge's top bar.
+2. Scan the **QR code** with your Android phone, iPhone, or tablet on the same Wi-Fi — **or** install **`WaveForge-v1.5.0-Android.apk`**.
+3. The **Android app** includes **two full modes**:
+   - **Stream Deck Remote:** Connects wirelessly to your PC/Mac WaveForge instance with keep-screen-on & remembered IP.
+   - **Portable USB-C / Mic Studio:** Standalone 48 kHz Kotlin DSP engine supporting your **Elgato Wave Neo plugged directly into USB-C** or your phone mic (Gain, HPF, Gate, Compressor, DemonicFX, Reverb, ClipGuard + local `.wav` recording to `Music/WaveForge/`).
 
 ---
 
-## ✨ Features
+## 🔌 Virtual Mic Setup
 
-### 1. Studio Voice Tab
-- **Voice Focus Pro** *(replaces Voice Focus)*
-  - Local pure-Rust **RNNoise** neural noise suppression with adjustable strength + live Voice Activity Detection meter.
-  - Dual-envelope **Room De-Reverb / Echo Suppressor** that attenuates diffuse room tails without choking speech.
-  - **Studio Clarity** upper-harmonic air exciter & **Vocal Warmth** low-end proximity shelf.
-  - VAD-gated **Broadcast Auto-Leveler** that lifts quiet speech without ever boosting room silence.
-- **Interactive 5-Band Parametric EQ & 60 FPS Live Spectrum**
-  - Dual-layer Pre-FX & Post-FX **2048-point Hann FFT** spectrum analyzer (64 log-spaced bins, 20 Hz–20 kHz).
-  - Drag handles for frequency/gain, scroll wheel to adjust Q, double-click to reset a band to 0 dB, plus a draggable HPF node.
-- **Precision Broadcast Dynamics**
-  - **High-Pass Filter** (20–250 Hz, 12 or 24 dB/oct Butterworth cascade).
-  - **Smooth Noise Gate / Expander** (threshold, hysteresis, floor range, hold, release, live open/closed LED).
-  - **Split-Band De-Esser** (4–10 kHz target frequency, threshold, max cut, and **solo sibilance listen** button).
-  - **Soft-Knee Compressor** (threshold, ratio, attack, release, manual & auto-makeup gain).
-  - **ClipGuard Lookahead Limiter** (3 ms true-peak brickwall limiter guaranteeing zero distortion on laughs or screams).
-- **10-Second Dual-Track A/B Mic Test Recorder**
-  - Records **Raw** and **Processed (FX)** audio simultaneously and loops playback in your headphones with instant A/B switching.
-- **5 Factory Presets Tuned for Elgato Wave Neo**
-  - *Broadcast Radio*, *Discord & Gaming Crisp*, *Podcast Warm*, *Streaming High-Energy*, and *Clean Natural* — plus Save, Delete, Import, and Export custom JSON presets.
+<details>
+<summary><b>Windows (VB-Audio Virtual Cable — Free)</b></summary>
 
-### 2. Voice FX & Space Tab
-- **9 One-Click Character Presets**
-  - *Natural (Off)* · *DemonicFX* · *Tactical Radio* · *Cyber Robot* · *Megaphone* · *Titan Giant* · *Helium* · *Alien Space* · *Retro 8-Bit*
-- **Pitch Shifter & Voice Morpher**
-  - Dual-tap Hann-windowed overlap-add **Pitch Shifter** (−12 to +12 semitones) + dedicated **Sub-Octave (−12 st)** layer.
-  - **Drive / Grit**, **Ring Modulator** (frequency & mix), **8-Bit Crusher / Decimator**, **LFO Wobble / Vibrato**, **Tactical Radio Bandpass**, and **Wet/Dry Mix**.
-- **ReverbFX Space**
-  - 8-comb / 4-allpass algorithmic **Freeverb** with 6 space presets: *Studio Booth*, *Warm Room*, *Vocal Plate*, *Concert Hall*, *Cathedral*, and *Tile Room*.
-- **Echo / Slapback Delay**
-  - 20–600 ms analog-filtered echo with *Slapback*, *Announcer*, and *Canyon* quick buttons.
-- **Quick `Kill FX` Button** in the top bar whenever any creative effect is active so you never accidentally stay on DemonicFX in a serious call.
-
-### 3. Soundboard Tab
-- **12 Polyphonic Pads** (up to 6 simultaneous voices)
-  - **8 synthesized pro SFX built right in:** *Airhorn*, *Censor Beep*, *Ba-Dum-Tss*, *Sad Trombone*, *Dramatic Boom*, *Ding!*, *Buzzer*, and *Level Up*.
-  - **4 empty custom pads** — and any built-in pad can be replaced or restored anytime.
-- **Drag-and-Drop Any Audio Format**
-  - Drop **`.mp3`, `.wav`, `.ogg`, `.m4a`, `.flac`, or `.webm`** onto any pad — automatically decoded and resampled to 48 kHz mono WAV via Web Audio API and saved to `%APPDATA%\WaveForge\soundboard\`.
-- **Independent Routing**
-  - Toggle **To Mic** and **To Headphones** independently, adjust master & per-pad volume, and hit **Stop All** (`Esc`) anytime.
-
----
-
-## 🚀 Quick Start
-
-### Option A — Portable Executable (Recommended)
-1. Download **`waveforge.exe`** (4.55 MB) from the [**Latest Release**](https://github.com/rakib015/WaveForge/releases/latest).
-2. Double-click `waveforge.exe` — it opens as a clean standalone desktop app window and minimizes to your **Windows System Tray** (*Open Window*, *Mute Mic*, *Bypass FX*, *Quit*).
-3. Click the **Settings (gear)** icon to confirm your microphone & headphones (Elgato Wave Neo is auto-detected automatically).
-
-### Option B — Build From Source
-Prerequisites: **Rust** (`stable-x86_64-pc-windows-gnu` or `msvc`), **Node.js 20+**, and **pnpm**.
-
-```powershell
-git clone https://github.com/rakib015/WaveForge.git
-cd WaveForge
-
-# 1. Build the React + Tailwind Studio UI
-cd frontend
-pnpm install
-pnpm build
-
-# 2. Run all DSP & Soundboard unit tests
-cd ..\backend
-cargo test
-
-# 3. Compile the single-file release executable (embeds frontend/dist)
-cargo build --release
-```
-
-Then double-click **`Launch WaveForge.bat`** (or run `backend\target\release\waveforge.exe`).
-
----
-
-## 🔌 Virtual Mic Setup (Discord / OBS / Zoom)
-
-To route your processed studio voice into **every** app without running Elgato Wave Link:
-
-1. Install the free [**VB-Audio Virtual Cable**](https://vb-audio.com/Cable/) *(one-time 2-minute setup — also linked inside WaveForge's Routing modal)*.
-2. In WaveForge → **Settings (gear)**, click **Refresh** and set:
-   - **Physical Microphone Input:** `Mic In (Elgato Wave Neo)` *(or your mic)*
+1. Download & install [**VB-Audio Virtual Cable**](https://vb-audio.com/Cable/) *(one-time 2-min install)*.
+2. In WaveForge → **Settings (gear)** → **Refresh**:
+   - **Input:** `Mic In (Elgato Wave Neo)` *(or your mic)*
    - **Virtual Mic Output:** `CABLE Input (VB-Audio Virtual Cable)`
-   - **Headphone Monitor Output:** `Headphones (Elgato Wave Neo)` *(or your headphones)*
-3. In **Discord** → *Voice & Video*:
-   - Set **Input Device** to `CABLE Output (VB-Audio Virtual Cable)`.
-   - Disable Discord's Krisp / Noise Suppression (WaveForge already runs local AI RNNoise + De-Reverb).
-4. In **OBS Studio / Zoom / Games**:
-   - Select `CABLE Output (VB-Audio Virtual Cable)` as your microphone.
+   - **Monitor Output:** `Headphones (Elgato Wave Neo)`
+3. In **Discord** → *Voice & Video*: set Input Device to **`CABLE Output`** and turn off Discord Krisp / Noise Suppression.
+4. In **OBS / Zoom / Games**: pick **`CABLE Output`** as your microphone.
+</details>
 
----
+<details>
+<summary><b>macOS (BlackHole 2ch — Free & Open Source)</b></summary>
 
-## ⌨️ Keyboard Shortcuts & CLI Flags
-
-### Global Soundboard Hotkeys *(when not typing in a text field)*
-| Key | Action |
-| :--- | :--- |
-| `1` – `8` | Trigger built-in SFX pads (*Airhorn*, *Censor Beep*, *Ba-Dum-Tss*, etc.) |
-| `9`, `0`, `-`, `=` | Trigger custom pads 1–4 |
-| `Esc` | **Stop All** playing soundboard clips |
-
-### Optional CLI Flags
-```text
-waveforge.exe --port 17845     # Custom localhost HTTP/WebSocket port (default: 17845)
-waveforge.exe --no-browser     # Start engine & tray without opening the UI window
-waveforge.exe --no-tray        # Run headless without a Windows system tray icon
-```
+1. Install [**BlackHole 2ch**](https://existential.audio/blackhole/) (`brew install blackhole-2ch`).
+2. Extract and open **`WaveForge Studio.app`** (grant Microphone permission when prompted).
+3. In WaveForge → **Settings (gear)**: select your mic as Input and **`BlackHole 2ch`** as Virtual Mic Output.
+4. In **Discord / OBS / Zoom**: select **`BlackHole 2ch`** as your microphone.
+</details>
 
 ---
 
 ## 🏗️ Architecture
 
-| Layer | Tech | Purpose |
-| :--- | :--- | :--- |
-| **Audio I/O** | `cpal` (WASAPI shared mode) | Dedicated thread for hot device switching, F32/I16/U16 conversion, linear resampling & drift trimming |
-| **Real-Time DSP** | Pure Rust (`nnnoiseless`, `rustfft`, `ringbuf`, `arc-swap`) | Lock-free 48 kHz processing (~19 ms est. latency) with zero heap allocations inside the audio loop |
-| **Local API & Telemetry** | `axum` + `tokio` + WebSocket | REST APIs for params/routing/presets/soundboard + 30 FPS FFT & meter telemetry stream |
-| **Desktop Shell** | `rust-embed` + Edge App Mode + `tray-icon` | Single self-contained executable with borderless UI window and Win32 system tray controls |
-| **Studio UI** | React 18 + TypeScript + Vite + Tailwind CSS | Hardware-console dark UI with interactive 60 FPS Canvas EQ/spectrum & drag-and-drop Soundboard |
-| **Persistence** | `%APPDATA%\WaveForge\` | Auto-saves `config.json` (settings, routing, custom presets) and `soundboard/*.wav` clips |
+| Layer | Technology |
+| :--- | :--- |
+| **Audio Engine** | Rust + `cpal` (Windows WASAPI / macOS CoreAudio) + lock-free `ringbuf` SPSC + `arc-swap` |
+| **DSP Modules** | Pure Rust (`nnnoiseless` RNNoise, `rustfft`, RBJ `f64` biquads, ITU-R BS.1770 LUFS, dual-tap Hann pitch shifter, 8-comb Freeverb, sidechain music ducker, streaming WAV writer) |
+| **API & Telemetry** | `axum` + `tokio` + WebSocket (30 FPS meters, FFT, LUFS, recorder & deck sync) |
+| **Desktop Shell** | `rust-embed` single binary + Edge/Chrome App Mode + Win32 System Tray & `Ctrl+Shift+M` global hotkey |
+| **Studio UI** | React 18 + TypeScript + Vite + Tailwind CSS + `qrcode` |
+| **Android App** | Kotlin + Material 3 + real-time `AudioRecord`/`AudioTrack` 48 kHz DSP + Stream Deck WebView |
+| **CI / Releases** | GitHub Actions multi-platform matrix (Windows x64, macOS arm64 + x64, Android APK + SHA256SUMS) |
 
 ---
 
-## 🧪 Tests
+<details>
+<summary><b>🛠️ Build From Source & CLI Flags</b></summary>
 
-`cargo test` runs **11 unit tests** covering biquad EQ/HPF accuracy, RNNoise scaling, noise gate hysteresis, de-esser attenuation, compressor gain reduction, lookahead limiter strict ceiling guarantee, Voice Focus de-reverb & AGC, DemonicFX/Radio stability, Reverb/Delay bounded decay, Soundboard synthesis + WAV roundtrip, and a full-chain realtime benchmark with every effect active simultaneously.
+```powershell
+git clone https://github.com/rakib015/WaveForge.git
+cd WaveForge
+
+# 1. Build React Studio UI
+cd frontend
+pnpm install
+pnpm build
+
+# 2. Run all 15 Rust DSP, LUFS, Calibration, Music & WAV tests
+cd ..\backend
+cargo test
+
+# 3. Build standalone release binary (embeds frontend/dist)
+cargo build --release
+```
+
+**Optional CLI Flags:**
+```text
+waveforge.exe --port 17845     # Custom HTTP/WS port (default: 17845)
+waveforge.exe --local-only     # Bind 127.0.0.1 only (disables LAN Wireless Deck)
+waveforge.exe --no-browser     # Start engine & tray without opening UI window
+waveforge.exe --no-tray        # Run headless without system tray icon
+```
+</details>
 
 ---
 
 ## 📄 License
 
-Released under the [**MIT License**](./LICENSE). Built by [**rakib015**](https://github.com/rakib015).
+Released under the [**MIT License**](./LICENSE) © 2026 [**rakib015**](https://github.com/rakib015).
 
 *WaveForge Studio is an independent open-source project and is not affiliated with or endorsed by Corsair / Elgato.*

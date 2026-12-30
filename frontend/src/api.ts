@@ -2,6 +2,8 @@ import type {
   AppStateResponse,
   DeviceList,
   DspParams,
+  MusicDeckConfig,
+  NetworkInfo,
   Preset,
   RoutingConfig,
   SoundboardConfig,
@@ -16,6 +18,22 @@ export async function fetchState(): Promise<AppStateResponse> {
 
 export async function fetchDevices(): Promise<DeviceList> {
   const res = await fetch('/api/devices');
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+export async function fetchNetworkInfo(): Promise<NetworkInfo> {
+  const res = await fetch('/api/network');
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+export async function putAutostart(enabled: boolean): Promise<{ enabled: boolean }> {
+  const res = await fetch('/api/autostart', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ enabled }),
+  });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }
@@ -38,6 +56,18 @@ export async function putRouting(routing: RoutingConfig): Promise<RoutingConfig>
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
+}
+
+export async function resetLufs(): Promise<void> {
+  await fetch('/api/lufs/reset', { method: 'POST' });
+}
+
+export async function startCalibration(): Promise<void> {
+  await fetch('/api/calibrate/start', { method: 'POST' });
+}
+
+export async function cancelCalibration(): Promise<void> {
+  await fetch('/api/calibrate/cancel', { method: 'POST' });
 }
 
 export async function savePreset(
@@ -80,6 +110,24 @@ export async function testRecordPlay(mode: 'processed' | 'raw' | 'stop'): Promis
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ mode }),
   });
+}
+
+export async function studioRecordStart(dualTrack: boolean): Promise<{ file: string }> {
+  const res = await fetch('/api/studio-record/start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ dual_track: dualTrack }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+export async function studioRecordStop(): Promise<void> {
+  await fetch('/api/studio-record/stop', { method: 'POST' });
+}
+
+export async function openRecordingsFolder(): Promise<void> {
+  await fetch('/api/studio-record/open-folder', { method: 'POST' });
 }
 
 export async function triggerSoundboard(id: string): Promise<void> {
@@ -145,22 +193,65 @@ export async function clearSoundboardPadAudio(id: string): Promise<{ pads: Sound
   return res.json();
 }
 
+export async function musicPlay(): Promise<void> {
+  await fetch('/api/music/play', { method: 'POST' });
+}
+
+export async function musicPause(): Promise<void> {
+  await fetch('/api/music/pause', { method: 'POST' });
+}
+
+export async function putMusicConfig(cfg: MusicDeckConfig): Promise<MusicDeckConfig> {
+  const res = await fetch('/api/music/config', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(cfg),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+export async function uploadMusicTrack(
+  name: string,
+  wavBytes: ArrayBuffer
+): Promise<{ track_name: string }> {
+  const res = await fetch(`/api/music/upload?name=${encodeURIComponent(name)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'audio/wav' },
+    body: wavBytes,
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+    throw new Error(err.error || `HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function restoreMusicBuiltin(): Promise<void> {
+  await fetch('/api/music/track', { method: 'DELETE' });
+}
+
 export async function openVbCableDownload(): Promise<void> {
   await fetch('/api/vbcable/download', { method: 'POST' });
 }
 
 /**
  * Decodes ANY browser-supported audio file (MP3, WAV, OGG, M4A, FLAC, WebM)
- * into a crisp 48 kHz mono 16-bit PCM WAV capped at 15 seconds.
+ * into a crisp 48 kHz mono 16-bit PCM WAV capped at `maxSeconds`.
  */
-export async function decodeAudioFileTo48kWav(file: File): Promise<ArrayBuffer> {
+export async function decodeAudioFileTo48kWav(
+  file: File,
+  maxSeconds = 15.0
+): Promise<ArrayBuffer> {
   const rawBuf = await file.arrayBuffer();
-  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   const ctx = new AudioCtx();
   try {
     const decoded = await ctx.decodeAudioData(rawBuf.slice(0));
     const targetRate = 48000;
-    const duration = Math.min(decoded.duration, 15.0);
+    const duration = Math.min(decoded.duration, maxSeconds);
     const frameCount = Math.max(1, Math.ceil(duration * targetRate));
     const offline = new OfflineAudioContext(1, frameCount, targetRate);
     const src = offline.createBufferSource();
@@ -170,7 +261,6 @@ export async function decodeAudioFileTo48kWav(file: File): Promise<ArrayBuffer> 
     const rendered = await offline.startRendering();
     const samples = rendered.getChannelData(0);
 
-    // Encode 16-bit PCM mono WAV
     const dataLen = samples.length * 2;
     const buf = new ArrayBuffer(44 + dataLen);
     const view = new DataView(buf);
@@ -200,7 +290,6 @@ export async function decodeAudioFileTo48kWav(file: File): Promise<ArrayBuffer> 
   }
 }
 
-/** Exact RBJ Audio EQ Cookbook biquad magnitude response mirroring backend Rust DSP. */
 export function biquadMagDb(
   kind: 'high_pass' | 'low_shelf' | 'bell' | 'high_shelf',
   sampleRate: number,
@@ -310,4 +399,11 @@ export function fmtFreq(hz: number): string {
 export function fmtDb(db: number): string {
   if (db <= -89) return '-∞ dB';
   return `${db > 0 ? '+' : ''}${db.toFixed(1)} dB`;
+}
+
+export function fmtDuration(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
 }

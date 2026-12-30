@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 
+use crate::dsp::music_deck::MusicDeckConfig;
 use crate::dsp::params::{
     factory_presets, DspParams, Preset, RoutingConfig, SoundboardConfig, SoundboardPadMeta,
 };
@@ -19,6 +20,10 @@ pub struct AppConfig {
     pub soundboard_config: SoundboardConfig,
     #[serde(default)]
     pub soundboard_pads: Vec<SoundboardPadMeta>,
+    #[serde(default)]
+    pub music_config: MusicDeckConfig,
+    #[serde(default)]
+    pub music_track_name: Option<String>,
 }
 
 impl Default for AppConfig {
@@ -32,6 +37,8 @@ impl Default for AppConfig {
             custom_presets: Vec::new(),
             soundboard_config: SoundboardConfig::default(),
             soundboard_pads: Vec::new(),
+            music_config: MusicDeckConfig::default(),
+            music_track_name: None,
         }
     }
 }

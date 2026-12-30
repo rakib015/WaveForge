@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 340" width="1280" height="340">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#07090D"/>
+      <stop offset="50%" stop-color="#0B1220"/>
+      <stop offset="100%" stop-color="#09151B"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="55%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#A78BFA"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#22D3EE" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="orb1" cx="18%" cy="22%" r="35%">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#22D3EE" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="orb2" cx="85%" cy="75%" r="38%">
+      <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1280" height="340" rx="22" fill="url(#bg)"/>
+  <rect width="1280" height="340" rx="22" fill="url(#orb1)"/>
+  <rect width="1280" height="340" rx="22" fill="url(#orb2)"/>
+  <rect x="1" y="1" width="1278" height="338" rx="21" fill="none" stroke="#1E293B" stroke-width="2"/>
+
+  <!-- Subtle background frequency grid -->
+  <g stroke="#1E293B" stroke-opacity="0.45" stroke-width="1">
+    <line x1="0" y1="85" x2="1280" y2="85"/>
+    <line x1="0" y1="170" x2="1280" y2="170"/>
+    <line x1="0" y1="255" x2="1280" y2="255"/>
+    <line x1="256" y1="0" x2="256" y2="340"/>
+    <line x1="512" y1="0" x2="512" y2="340"/>
+    <line x1="768" y1="0" x2="768" y2="340"/>
+    <line x1="1024" y1="0" x2="1024" y2="340"/>
+  </g>
+
+  <!-- Stylized EQ spectrum wave -->
+  <path d="M0 290 Q 120 280 200 245 T 380 250 T 580 185 T 760 220 T 940 165 T 1120 215 T 1280 260 L1280 340 L0 340 Z" fill="url(#glow)"/>
+  <path d="M0 290 Q 120 280 200 245 T 380 250 T 580 185 T 760 220 T 940 165 T 1120 215 T 1280 260" fill="none" stroke="url(#accent)" stroke-width="3" stroke-opacity="0.75"/>
+
+  <!-- Left Brand Icon Badge -->
+  <g transform="translate(88, 92)">
+    <rect width="124" height="124" rx="28" fill="#0B111C" stroke="url(#accent)" stroke-width="3"/>
+    <rect x="26" y="48" width="10" height="28" rx="5" fill="#22D3EE"/>
+    <rect x="44" y="30" width="10" height="64" rx="5" fill="#2DD4BF"/>
+    <rect x="62" y="18" width="10" height="88" rx="5" fill="#34D399"/>
+    <rect x="80" y="36" width="10" height="52" rx="5" fill="#60A5FA"/>
+    <rect x="98" y="48" width="10" height="28" rx="5" fill="#A78BFA"/>
+  </g>
+
+  <!-- Title & Tagline -->
+  <text x="248" y="142" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="66" font-weight="800" fill="#F8FAFC" letter-spacing="-1">
+    WaveForge <tspan fill="url(#accent)">Studio</tspan>
+  </text>
+  <rect x="888" y="102" width="112" height="36" rx="18" fill="#10B981" fill-opacity="0.16" stroke="#34D399" stroke-opacity="0.55" stroke-width="1.5"/>
+  <text x="944" y="126" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="16" font-weight="700" fill="#6EE7B7">v1.5.0</text>
+
+  <text x="250" y="186" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="22" font-weight="500" fill="#CBD5E1">
+    The free, zero-paywall, low-latency studio microphone processor
+  </text>
+  <text x="250" y="216" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="18" fill="#94A3B8">
+    Built in <tspan fill="#FDBA74" font-weight="700">Rust</tspan> (lock-free 48 kHz DSP) · <tspan fill="#67E8F9" font-weight="700">React</tspan> · <tspan fill="#6EE7B7" font-weight="700">Kotlin</tspan>  —  Windows · macOS · Android
+  </text>
+
+  <!-- Feature Pills -->
+  <g transform="translate(250, 246)" font-family="JetBrains Mono, Consolas, monospace" font-size="13" font-weight="600">
+    <rect x="0" y="0" width="136" height="30" rx="15" fill="#151A25" stroke="#334155"/>
+    <text x="68" y="20" text-anchor="middle" fill="#22D3EE">~19ms Latency</text>
+
+    <rect x="148" y="0" width="150" height="30" rx="15" fill="#151A25" stroke="#334155"/>
+    <text x="223" y="20" text-anchor="middle" fill="#34D399">Voice Focus Pro</text>
+
+    <rect x="310" y="0" width="138" height="30" rx="15" fill="#151A25" stroke="#334155"/>
+    <text x="379" y="20" text-anchor="middle" fill="#FB7185">9 Voice FX</text>
+
+    <rect x="460" y="0" width="160" height="30" rx="15" fill="#151A25" stroke="#334155"/>
+    <text x="540" y="20" text-anchor="middle" fill="#FBBF24">12-Pad Deck</text>
+
+    <rect x="632" y="0" width="162" height="30" rx="15" fill="#151A25" stroke="#334155"/>
+    <text x="713" y="20" text-anchor="middle" fill="#A78BFA">BS.1770 LUFS</text>
+
+    <rect x="806" y="0" width="130" height="30" rx="15" fill="#151A25" stroke="#334155"/>
+    <text x="871" y="20" text-anchor="middle" fill="#60A5FA">$0 Forever</text>
+  </g>
+</svg>

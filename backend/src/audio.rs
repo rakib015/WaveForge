@@ -11,19 +11,23 @@ use ringbuf::HeapRb;
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 
+use crate::dsp::calibration::CalibrationWizard;
 use crate::dsp::chain::DspChain;
+use crate::dsp::music_deck::{MusicDeck, MusicDeckConfig};
 use crate::dsp::params::{
     db_to_lin, DspParams, RoutingConfig, SoundboardConfig, SoundboardPadInfo, SoundboardPadMeta,
     TelemetryFrame, TestRecorderMode, BLOCK_SIZE, SAMPLE_RATE_U32,
 };
 use crate::dsp::soundboard::SoundboardEngine;
+use crate::dsp::wav_recorder::StudioWavRecorder;
 
-const RING_CAPACITY: usize = SAMPLE_RATE_U32 as usize; // 1s max safety cap
-const TARGET_OUT_BUFFER_SAMPLES: usize = BLOCK_SIZE * 3; // 30 ms target
-const MAX_OUT_BUFFER_SAMPLES: usize = BLOCK_SIZE * 8; // 80 ms drift trim threshold
+const RING_CAPACITY: usize = SAMPLE_RATE_U32 as usize;
+const TARGET_OUT_BUFFER_SAMPLES: usize = BLOCK_SIZE * 3;
+const MAX_OUT_BUFFER_SAMPLES: usize = BLOCK_SIZE * 8;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DeviceList {
+    pub platform: String,
     pub inputs: Vec<String>,
     pub outputs: Vec<String>,
     pub default_input: Option<String>,
@@ -39,6 +43,14 @@ enum EngineCommand {
     RecorderStart,
     RecorderStop,
     RecorderPlay { processed: bool },
+    ResetLufs,
+    CalibrateStart,
+    CalibrateCancel,
+    StudioRecStart {
+        dual_track: bool,
+        reply: mpsc::Sender<Result<String, String>>,
+    },
+    StudioRecStop,
     SoundboardTrigger(String),
     SoundboardStopAll,
     SoundboardSetConfig(SoundboardConfig),
@@ -59,6 +71,15 @@ enum EngineCommand {
         id: String,
         reply: mpsc::Sender<Vec<SoundboardPadInfo>>,
     },
+    MusicPlay,
+    MusicPause,
+    MusicSetConfig(MusicDeckConfig),
+    MusicSetWav {
+        name: String,
+        wav_bytes: Vec<u8>,
+        reply: mpsc::Sender<Result<String, String>>,
+    },
+    MusicRestoreBuiltin,
     Shutdown,
 }
 
@@ -72,6 +93,7 @@ pub struct AudioEngineHandle {
     pub monitor_gain_bits: Arc<AtomicU32>,
     pub soundboard_config: Arc<Mutex<SoundboardConfig>>,
     pub soundboard_pads: Arc<Mutex<Vec<SoundboardPadInfo>>>,
+    pub music_config: Arc<Mutex<MusicDeckConfig>>,
 }
 
 impl AudioEngineHandle {
@@ -80,6 +102,8 @@ impl AudioEngineHandle {
         initial_routing: RoutingConfig,
         initial_sb_config: SoundboardConfig,
         initial_sb_meta: Vec<SoundboardPadMeta>,
+        initial_music_config: MusicDeckConfig,
+        initial_music_name: Option<String>,
     ) -> Self {
         let params = Arc::new(ArcSwap::from_pointee(initial_params.sanitized()));
         let monitor_enabled = Arc::new(AtomicBool::new(initial_routing.monitor_enabled));
@@ -99,6 +123,13 @@ impl AudioEngineHandle {
         let sb_config_arc = Arc::new(Mutex::new(initial_sb_config));
         let sb_pads_arc = Arc::new(Mutex::new(initial_pad_infos));
 
+        let music_engine = MusicDeck::new(initial_music_config.clone(), initial_music_name);
+        let music_shared = Arc::new(Mutex::new(music_engine));
+        let music_cfg_arc = Arc::new(Mutex::new(initial_music_config));
+
+        let studio_rec = Arc::new(Mutex::new(StudioWavRecorder::default()));
+        let cal_wizard = Arc::new(Mutex::new(CalibrationWizard::new()));
+
         let params_clone = Arc::clone(&params);
         let routing_clone = Arc::clone(&routing_arc);
         let mon_en_clone = Arc::clone(&monitor_enabled);
@@ -106,6 +137,9 @@ impl AudioEngineHandle {
         let err_clone = Arc::clone(&last_error);
         let sb_clone = Arc::clone(&sb_shared);
         let sb_pads_clone = Arc::clone(&sb_pads_arc);
+        let music_clone = Arc::clone(&music_shared);
+        let srec_clone = Arc::clone(&studio_rec);
+        let cal_clone = Arc::clone(&cal_wizard);
 
         thread::Builder::new()
             .name("waveforge-audio-mgr".to_string())
@@ -120,6 +154,9 @@ impl AudioEngineHandle {
                     err_clone,
                     sb_clone,
                     sb_pads_clone,
+                    music_clone,
+                    srec_clone,
+                    cal_clone,
                 );
             })
             .expect("failed to spawn audio manager thread");
@@ -133,6 +170,7 @@ impl AudioEngineHandle {
             monitor_gain_bits,
             soundboard_config: sb_config_arc,
             soundboard_pads: sb_pads_arc,
+            music_config: music_cfg_arc,
         };
 
         let _ = handle.cmd_tx.send(EngineCommand::ApplyRouting(resolved_routing));
@@ -187,6 +225,33 @@ impl AudioEngineHandle {
 
     pub fn play_test_record(&self, processed: bool) {
         let _ = self.cmd_tx.send(EngineCommand::RecorderPlay { processed });
+    }
+
+    pub fn reset_lufs(&self) {
+        let _ = self.cmd_tx.send(EngineCommand::ResetLufs);
+    }
+
+    pub fn start_calibration(&self) {
+        let _ = self.cmd_tx.send(EngineCommand::CalibrateStart);
+    }
+
+    pub fn cancel_calibration(&self) {
+        let _ = self.cmd_tx.send(EngineCommand::CalibrateCancel);
+    }
+
+    pub fn start_studio_recording(&self, dual_track: bool) -> Result<String, String> {
+        let (tx, rx) = mpsc::channel();
+        self.cmd_tx
+            .send(EngineCommand::StudioRecStart {
+                dual_track,
+                reply: tx,
+            })
+            .map_err(|_| "Audio engine stopped".to_string())?;
+        rx.recv().map_err(|_| "Audio engine failed to reply".to_string())?
+    }
+
+    pub fn stop_studio_recording(&self) {
+        let _ = self.cmd_tx.send(EngineCommand::StudioRecStop);
     }
 
     pub fn trigger_soundboard(&self, id: String) {
@@ -260,6 +325,44 @@ impl AudioEngineHandle {
         rx.recv().unwrap_or_else(|_| self.get_soundboard_pads())
     }
 
+    pub fn music_play(&self) {
+        let _ = self.cmd_tx.send(EngineCommand::MusicPlay);
+    }
+
+    pub fn music_pause(&self) {
+        let _ = self.cmd_tx.send(EngineCommand::MusicPause);
+    }
+
+    pub fn set_music_config(&self, cfg: MusicDeckConfig) {
+        if let Ok(mut g) = self.music_config.lock() {
+            *g = cfg.clone();
+        }
+        let _ = self.cmd_tx.send(EngineCommand::MusicSetConfig(cfg));
+    }
+
+    pub fn get_music_config(&self) -> MusicDeckConfig {
+        self.music_config
+            .lock()
+            .map(|g| g.clone())
+            .unwrap_or_default()
+    }
+
+    pub fn set_music_wav(&self, name: String, wav_bytes: Vec<u8>) -> Result<String, String> {
+        let (tx, rx) = mpsc::channel();
+        self.cmd_tx
+            .send(EngineCommand::MusicSetWav {
+                name,
+                wav_bytes,
+                reply: tx,
+            })
+            .map_err(|_| "Audio engine stopped".to_string())?;
+        rx.recv().map_err(|_| "Audio engine failed to reply".to_string())?
+    }
+
+    pub fn restore_music_builtin(&self) {
+        let _ = self.cmd_tx.send(EngineCommand::MusicRestoreBuiltin);
+    }
+
     pub fn shutdown(&self) {
         let _ = self.cmd_tx.send(EngineCommand::Shutdown);
     }
@@ -294,11 +397,16 @@ pub fn enumerate_devices() -> DeviceList {
     let default_input = host.default_input_device().and_then(|d| d.name().ok());
     let default_output = host.default_output_device().and_then(|d| d.name().ok());
 
+    // Detect virtual audio cable on BOTH Windows (VB-Cable / Voicemeeter) AND macOS (BlackHole / Loopback)
     let vb_cable_output_name = outputs
         .iter()
         .find(|n| {
             let l = n.to_lowercase();
-            l.contains("cable input") || l.contains("vb-audio") || l.contains("voicemeeter input")
+            l.contains("cable input")
+                || l.contains("vb-audio")
+                || l.contains("voicemeeter input")
+                || l.contains("blackhole")
+                || l.contains("loopback")
         })
         .cloned();
 
@@ -320,6 +428,7 @@ pub fn enumerate_devices() -> DeviceList {
         .cloned();
 
     DeviceList {
+        platform: std::env::consts::OS.to_string(),
         vb_cable_installed: vb_cable_output_name.is_some(),
         inputs,
         outputs,
@@ -653,6 +762,7 @@ enum DspCommand {
     RecorderStart,
     RecorderStop,
     RecorderPlay { processed: bool },
+    ResetLufs,
     StopThread,
 }
 
@@ -685,6 +795,9 @@ fn start_pipeline(
     mon_gain_bits: Arc<AtomicU32>,
     last_error: Arc<Mutex<Option<String>>>,
     soundboard: Arc<Mutex<SoundboardEngine>>,
+    music_deck: Arc<Mutex<MusicDeck>>,
+    studio_rec: Arc<Mutex<StudioWavRecorder>>,
+    calibration: Arc<Mutex<CalibrationWizard>>,
 ) -> ActivePipeline {
     if let Ok(mut g) = last_error.lock() {
         *g = None;
@@ -747,8 +860,6 @@ fn start_pipeline(
         None
     };
 
-    // IMPORTANT: Keep monitor output stream active even when live mic monitoring is off,
-    // so Soundboard clips and 10s A/B test playback are always audible in headphones!
     let mon_stream = if let Some(ref name) = routing.monitor_output_device {
         match find_output_device(name) {
             Some(dev) => match build_output_stream(
@@ -792,6 +903,7 @@ fn start_pipeline(
             let mut block = [0.0_f32; BLOCK_SIZE];
             let mut playback_block = [0.0_f32; BLOCK_SIZE];
             let mut sb_block = [0.0_f32; BLOCK_SIZE];
+            let mut music_block = [0.0_f32; BLOCK_SIZE];
             let mut last_telemetry = Instant::now();
             let mut running = true;
 
@@ -801,6 +913,7 @@ fn start_pipeline(
                         DspCommand::RecorderStart => chain.recorder.start_recording(),
                         DspCommand::RecorderStop => chain.recorder.stop(),
                         DspCommand::RecorderPlay { processed } => chain.recorder.play(processed),
+                        DspCommand::ResetLufs => chain.reset_lufs(),
                         DspCommand::StopThread => running = false,
                     }
                 }
@@ -817,6 +930,27 @@ fn start_pipeline(
                     let snap = params.load();
                     let block_tel = chain.process_block(&mut block, &snap);
 
+                    // Feed Auto-Tune calibration wizard if active
+                    let cal_state = if let Ok(mut cal) = calibration.lock() {
+                        if cal.is_active() {
+                            if let Some(new_params) = cal.feed_raw_block(&block_tel.raw_block, &snap)
+                            {
+                                params.store(Arc::new(new_params));
+                            }
+                        }
+                        cal.state()
+                    } else {
+                        Default::default()
+                    };
+
+                    // Stream unlimited WAV studio recording on background writer thread
+                    let srec_state = if let Ok(mut sr) = studio_rec.lock() {
+                        sr.push_block(&block, &block_tel.raw_block);
+                        sr.state()
+                    } else {
+                        Default::default()
+                    };
+
                     // Render polyphonic soundboard block (post-mute & post-RNNoise)
                     let (active_sb_pads, sb_to_mic, sb_to_mon) =
                         if let Ok(mut sb) = soundboard.lock() {
@@ -827,13 +961,27 @@ fn start_pipeline(
                             (Vec::new(), false, false)
                         };
 
-                    // Virtual mic output = processed mic + soundboard (if route_to_mic)
+                    // Render background music bed with sidechain auto-ducking on live speech
+                    let speech_active =
+                        !snap.mute && (block_tel.vad_probability > 0.5 || block_tel.output_rms_db > -36.0);
+                    let (music_state, mus_to_mic, mus_to_mon) =
+                        if let Ok(mut md) = music_deck.lock() {
+                            let st = md.render_block(&mut music_block, speech_active);
+                            (st, md.config.route_to_mic, md.config.route_to_monitor)
+                        } else {
+                            music_block.fill(0.0);
+                            (Default::default(), false, false)
+                        };
+
+                    // Virtual mic output = processed mic + soundboard + music bed
                     for i in 0..BLOCK_SIZE {
-                        let s = block[i] + if sb_to_mic { sb_block[i] } else { 0.0 };
+                        let s = block[i]
+                            + if sb_to_mic { sb_block[i] } else { 0.0 }
+                            + if mus_to_mic { music_block[i] } else { 0.0 };
                         let _ = virt_prod.try_push(s.clamp(-0.98, 0.98));
                     }
 
-                    // Monitor output = (A/B playback OR live mic if monitor_enabled) + soundboard (if route_to_monitor)
+                    // Monitor output = (A/B playback OR live mic if monitor_enabled) + soundboard + music bed
                     let rec_mode = block_tel.recorder.mode;
                     let is_playing_test = rec_mode == TestRecorderMode::PlayingProcessed
                         || rec_mode == TestRecorderMode::PlayingRaw;
@@ -850,7 +998,9 @@ fn start_pipeline(
                         } else {
                             0.0
                         };
-                        let mon_s = base + if sb_to_mon { sb_block[i] } else { 0.0 };
+                        let mon_s = base
+                            + if sb_to_mon { sb_block[i] } else { 0.0 }
+                            + if mus_to_mon { music_block[i] } else { 0.0 };
                         let _ = mon_prod.try_push(mon_s.clamp(-0.98, 0.98));
                     }
 
@@ -872,6 +1022,9 @@ fn start_pipeline(
                             vad_probability: block_tel.vad_probability,
                             dereverb_gr_db: block_tel.dereverb_gr_db,
                             auto_level_gain_db: block_tel.auto_level_gain_db,
+                            momentary_lufs: block_tel.momentary_lufs,
+                            short_term_lufs: block_tel.short_term_lufs,
+                            integrated_lufs: block_tel.integrated_lufs,
                             gate_open: block_tel.gate_open,
                             gate_gr_db: block_tel.gate_gr_db,
                             deesser_gr_db: block_tel.deesser_gr_db,
@@ -888,13 +1041,15 @@ fn start_pipeline(
                             last_error: last_err,
                             recorder: block_tel.recorder,
                             active_soundboard_pads: active_sb_pads,
+                            music: music_state,
+                            studio_recorder: srec_state,
+                            calibration: cal_state,
                         };
                         let _ = telemetry_tx.send(frame);
                     }
                 }
 
                 if !processed_any {
-                    // Fallback heartbeat when input mic isn't connected — still play soundboard!
                     if !input_connected && last_telemetry.elapsed() >= Duration::from_millis(10) {
                         let (active_sb_pads, sb_to_mic, sb_to_mon) =
                             if let Ok(mut sb) = soundboard.lock() {
@@ -904,13 +1059,21 @@ fn start_pipeline(
                                 sb_block.fill(0.0);
                                 (Vec::new(), false, false)
                             };
-                        for &s in &sb_block {
-                            if sb_to_mic {
-                                let _ = virt_prod.try_push(s.clamp(-0.98, 0.98));
-                            }
-                            if sb_to_mon {
-                                let _ = mon_prod.try_push(s.clamp(-0.98, 0.98));
-                            }
+                        let (music_state, mus_to_mic, mus_to_mon) =
+                            if let Ok(mut md) = music_deck.lock() {
+                                let st = md.render_block(&mut music_block, false);
+                                (st, md.config.route_to_mic, md.config.route_to_monitor)
+                            } else {
+                                music_block.fill(0.0);
+                                (Default::default(), false, false)
+                            };
+                        for i in 0..BLOCK_SIZE {
+                            let vm = (if sb_to_mic { sb_block[i] } else { 0.0 })
+                                + (if mus_to_mic { music_block[i] } else { 0.0 });
+                            let mm = (if sb_to_mon { sb_block[i] } else { 0.0 })
+                                + (if mus_to_mon { music_block[i] } else { 0.0 });
+                            let _ = virt_prod.try_push(vm.clamp(-0.98, 0.98));
+                            let _ = mon_prod.try_push(mm.clamp(-0.98, 0.98));
                         }
                         if last_telemetry.elapsed() >= Duration::from_millis(150) {
                             last_telemetry = Instant::now();
@@ -923,6 +1086,13 @@ fn start_pipeline(
                             frame.last_error = last_err;
                             frame.recorder = chain.recorder.state();
                             frame.active_soundboard_pads = active_sb_pads;
+                            frame.music = music_state;
+                            if let Ok(sr) = studio_rec.lock() {
+                                frame.studio_recorder = sr.state();
+                            }
+                            if let Ok(cal) = calibration.lock() {
+                                frame.calibration = cal.state();
+                            }
                             let _ = telemetry_tx.send(frame);
                         }
                     }
@@ -952,6 +1122,9 @@ fn run_audio_manager(
     last_error: Arc<Mutex<Option<String>>>,
     soundboard: Arc<Mutex<SoundboardEngine>>,
     soundboard_pads: Arc<Mutex<Vec<SoundboardPadInfo>>>,
+    music_deck: Arc<Mutex<MusicDeck>>,
+    studio_rec: Arc<Mutex<StudioWavRecorder>>,
+    calibration: Arc<Mutex<CalibrationWizard>>,
 ) {
     let mut active: Option<ActivePipeline> = None;
 
@@ -982,6 +1155,9 @@ fn run_audio_manager(
                     Arc::clone(&mon_gain_bits),
                     Arc::clone(&last_error),
                     Arc::clone(&soundboard),
+                    Arc::clone(&music_deck),
+                    Arc::clone(&studio_rec),
+                    Arc::clone(&calibration),
                 ));
             }
             EngineCommand::RecorderStart => {
@@ -997,6 +1173,33 @@ fn run_audio_manager(
             EngineCommand::RecorderPlay { processed } => {
                 if let Some(ref p) = active {
                     let _ = p.dsp_cmd_tx.send(DspCommand::RecorderPlay { processed });
+                }
+            }
+            EngineCommand::ResetLufs => {
+                if let Some(ref p) = active {
+                    let _ = p.dsp_cmd_tx.send(DspCommand::ResetLufs);
+                }
+            }
+            EngineCommand::CalibrateStart => {
+                if let Ok(mut cal) = calibration.lock() {
+                    cal.start();
+                }
+            }
+            EngineCommand::CalibrateCancel => {
+                if let Ok(mut cal) = calibration.lock() {
+                    cal.cancel();
+                }
+            }
+            EngineCommand::StudioRecStart { dual_track, reply } => {
+                let res = studio_rec
+                    .lock()
+                    .map_err(|_| "Recorder lock error".to_string())
+                    .and_then(|mut sr| sr.start(dual_track));
+                let _ = reply.send(res);
+            }
+            EngineCommand::StudioRecStop => {
+                if let Ok(mut sr) = studio_rec.lock() {
+                    sr.stop();
                 }
             }
             EngineCommand::SoundboardTrigger(id) => {
@@ -1050,7 +1253,41 @@ fn run_audio_manager(
                 let infos = refresh_pads(&soundboard, &soundboard_pads);
                 let _ = reply.send(infos);
             }
+            EngineCommand::MusicPlay => {
+                if let Ok(mut md) = music_deck.lock() {
+                    md.play();
+                }
+            }
+            EngineCommand::MusicPause => {
+                if let Ok(mut md) = music_deck.lock() {
+                    md.pause();
+                }
+            }
+            EngineCommand::MusicSetConfig(cfg) => {
+                if let Ok(mut md) = music_deck.lock() {
+                    md.set_config(cfg);
+                }
+            }
+            EngineCommand::MusicSetWav {
+                name,
+                wav_bytes,
+                reply,
+            } => {
+                let res = music_deck
+                    .lock()
+                    .map_err(|_| "Music deck lock error".to_string())
+                    .and_then(|mut md| md.set_custom_wav(name, &wav_bytes));
+                let _ = reply.send(res);
+            }
+            EngineCommand::MusicRestoreBuiltin => {
+                if let Ok(mut md) = music_deck.lock() {
+                    md.restore_builtin();
+                }
+            }
             EngineCommand::Shutdown => {
+                if let Ok(mut sr) = studio_rec.lock() {
+                    sr.stop();
+                }
                 if let Some(old) = active.take() {
                     old.shutdown();
                 }

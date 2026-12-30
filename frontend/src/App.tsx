@@ -6,6 +6,8 @@ import {
   deletePreset,
   fetchDevices,
   fetchState,
+  putAutostart,
+  putMusicConfig,
   putParams,
   putRouting,
   putSoundboardConfig,
@@ -17,16 +19,21 @@ import {
   triggerSoundboard,
   updateSoundboardPad,
 } from './api';
+import { CalibrationModal } from './components/CalibrationModal';
 import { DspRack } from './components/DspRack';
 import { EqSpectrumCanvas } from './components/EqSpectrumCanvas';
 import { MeterRack } from './components/MeterRack';
+import { MixerRecorderPanel } from './components/MixerRecorderPanel';
+import { MobileDeckModal } from './components/MobileDeckModal';
 import { RoutingModal } from './components/RoutingModal';
 import { SoundboardPanel } from './components/SoundboardPanel';
 import { type ActiveTab, TopBar } from './components/TopBar';
 import { VoiceFxPanel } from './components/VoiceFxPanel';
+import { WirelessDeckView } from './components/WirelessDeckView';
 import type {
   DeviceList,
   DspParams,
+  MusicDeckConfig,
   Preset,
   RoutingConfig,
   SoundboardConfig,
@@ -42,6 +49,9 @@ const EMPTY_TELEMETRY: TelemetryFrame = {
   vad_probability: 0,
   dereverb_gr_db: 0,
   auto_level_gain_db: 0,
+  momentary_lufs: -70,
+  short_term_lufs: -70,
+  integrated_lufs: -70,
   gate_open: false,
   gate_gr_db: 0,
   deesser_gr_db: 0,
@@ -64,9 +74,35 @@ const EMPTY_TELEMETRY: TelemetryFrame = {
     has_recording: false,
   },
   active_soundboard_pads: [],
+  music: {
+    playing: false,
+    track_name: 'Lo-Fi Ambient Chill (Built-in)',
+    is_custom: false,
+    position_seconds: 0,
+    duration_seconds: 8,
+    duck_gr_db: 0,
+  },
+  studio_recorder: {
+    recording: false,
+    dual_track: true,
+    elapsed_seconds: 0,
+    last_file: null,
+    output_dir: '',
+    error: null,
+  },
+  calibration: {
+    stage: 'idle',
+    progress: 0,
+    remaining_seconds: 0,
+    noise_floor_db: -90,
+    speech_rms_db: -90,
+    speech_peak_db: -90,
+    message: '',
+  },
 };
 
 const EMPTY_DEVICES: DeviceList = {
+  platform: 'windows',
   inputs: [],
   outputs: [],
   default_input: null,
@@ -77,8 +113,16 @@ const EMPTY_DEVICES: DeviceList = {
   elgato_headphones_name: null,
 };
 
+function initialTabFromUrl(): ActiveTab {
+  const sp = new URLSearchParams(window.location.search);
+  const t = sp.get('tab');
+  if (t === 'fx' || t === 'soundboard' || t === 'mixer' || t === 'studio') return t;
+  return 'studio';
+}
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('studio');
+  const [isDeckMode, setIsDeckMode] = useState(window.location.hash === '#deck');
+  const [activeTab, setActiveTab] = useState<ActiveTab>(initialTabFromUrl);
   const [params, setParams] = useState<DspParams | null>(null);
   const [routing, setRouting] = useState<RoutingConfig>({
     input_device: null,
@@ -97,7 +141,19 @@ export default function App() {
     route_to_monitor: true,
   });
   const [sbPads, setSbPads] = useState<SoundboardPadInfo[]>([]);
+  const [musicConfig, setMusicConfig] = useState<MusicDeckConfig>({
+    volume: 0.35,
+    loop_enabled: true,
+    route_to_mic: true,
+    route_to_monitor: true,
+    ducking_enabled: true,
+    duck_depth_db: -12,
+    duck_release_ms: 420,
+  });
+  const [autostartEnabled, setAutostartEnabled] = useState(false);
   const [routingOpen, setRoutingOpen] = useState(false);
+  const [calOpen, setCalOpen] = useState(false);
+  const [deckModalOpen, setDeckModalOpen] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const telemetryRef = useRef<TelemetryFrame>(EMPTY_TELEMETRY);
@@ -106,6 +162,12 @@ export default function App() {
   sbPadsRef.current = sbPads;
 
   useEffect(() => {
+    const onHash = () => setIsDeckMode(window.location.hash === '#deck');
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  const reloadState = useCallback(() => {
     fetchState()
       .then((data) => {
         setParams(data.params);
@@ -116,12 +178,17 @@ export default function App() {
         setTelemetry(data.telemetry);
         setSbConfig(data.soundboard_config);
         setSbPads(data.soundboard_pads);
+        setMusicConfig(data.music_config);
+        setAutostartEnabled(data.autostart_enabled);
         telemetryRef.current = data.telemetry;
       })
       .catch((err) => setLoadError(String(err)));
   }, []);
 
-  // WebSocket live telemetry stream (~30 FPS) with auto-reconnect
+  useEffect(() => {
+    reloadState();
+  }, [reloadState]);
+
   useEffect(() => {
     let ws: WebSocket | null = null;
     let closed = false;
@@ -156,7 +223,6 @@ export default function App() {
     };
   }, []);
 
-  // Global keyboard shortcuts for Soundboard (1-9, 0, -, =, Escape = Stop All)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -202,6 +268,13 @@ export default function App() {
   const handleRefreshDevices = useCallback(() => {
     fetchDevices()
       .then((d) => setDevices(d))
+      .catch(() => {});
+  }, []);
+
+  const handleToggleAutostart = useCallback((next: boolean) => {
+    setAutostartEnabled(next);
+    putAutostart(next)
+      .then((r) => setAutostartEnabled(r.enabled))
       .catch(() => {});
   }, []);
 
@@ -256,9 +329,7 @@ export default function App() {
 
   const handleUpdatePad = useCallback(
     (id: string, payload: { name?: string; volume?: number; color?: string }) => {
-      setSbPads((prev) =>
-        prev.map((p) => (p.id === id ? { ...p, ...payload } : p))
-      );
+      setSbPads((prev) => prev.map((p) => (p.id === id ? { ...p, ...payload } : p)));
       updateSoundboardPad(id, payload)
         .then((res) => setSbPads(res.pads))
         .catch(() => {});
@@ -270,6 +341,11 @@ export default function App() {
     clearSoundboardPadAudio(id)
       .then((res) => setSbPads(res.pads))
       .catch(() => {});
+  }, []);
+
+  const handleChangeMusicConfig = useCallback((next: MusicDeckConfig) => {
+    setMusicConfig(next);
+    void putMusicConfig(next);
   }, []);
 
   if (loadError) {
@@ -287,8 +363,26 @@ export default function App() {
   if (!params) {
     return (
       <div className="flex h-full items-center justify-center bg-obsidian-950 text-slate-400 text-xs font-mono">
-        Starting WaveForge DSP engine...
+        Starting WaveForge Studio v1.5.0...
       </div>
+    );
+  }
+
+  // Touch-optimized Wireless Stream Deck route for phones & tablets
+  if (isDeckMode) {
+    return (
+      <WirelessDeckView
+        params={params}
+        presets={presets}
+        activePresetId={activePresetId}
+        pads={sbPads}
+        telemetry={telemetry}
+        onParamsUpdated={setParams}
+        onPresetApplied={(id, next) => {
+          setActivePresetId(id);
+          setParams(next);
+        }}
+      />
     );
   }
 
@@ -314,6 +408,8 @@ export default function App() {
           handleRefreshDevices();
           setRoutingOpen(true);
         }}
+        onOpenCalibrate={() => setCalOpen(true)}
+        onOpenMobileDeck={() => setDeckModalOpen(true)}
         onRecordStart={() => void testRecordStart()}
         onRecordStop={() => void testRecordStop()}
         onRecordPlay={(mode) => void testRecordPlay(mode)}
@@ -337,7 +433,7 @@ export default function App() {
       <main className="flex flex-1 flex-col gap-3 p-4 max-w-[1680px] w-full mx-auto">
         {activeTab === 'studio' && (
           <>
-            <div className="grid grid-cols-1 lg:grid-cols-[1fr_184px] gap-3 items-stretch">
+            <div className="grid grid-cols-1 lg:grid-cols-[1fr_192px] gap-3 items-stretch">
               <EqSpectrumCanvas
                 params={params}
                 telemetryRef={telemetryRef}
@@ -350,7 +446,7 @@ export default function App() {
         )}
 
         {activeTab === 'fx' && (
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_184px] gap-3 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_192px] gap-3 items-start">
             <VoiceFxPanel params={params} onChangeParams={handleChangeParams} />
             <MeterRack telemetry={telemetry} />
           </div>
@@ -370,12 +466,20 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'mixer' && (
+          <MixerRecorderPanel
+            musicConfig={musicConfig}
+            telemetry={telemetry}
+            onChangeMusicConfig={handleChangeMusicConfig}
+          />
+        )}
+
         <footer className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[10px] text-slate-500">
           <span>
-            Signal Flow: Mic → Trim/HPF → RNNoise → Voice Focus Pro → Gate → 5-Band EQ → De-Esser → Comp → Voice FX → Reverb/Delay → ClipGuard → + Soundboard
+            WaveForge Studio v1.5.0 • Rust Lock-Free DSP • ITU-R BS.1770 LUFS • Sidechain Music Ducking • Wireless Stream Deck
           </span>
           <span className="font-mono">
-            WaveForge Studio Pro Free • Voice Focus • DemonicFX • ReverbFX • 12-Pad Soundboard
+            Windows • macOS (Apple Silicon &amp; Intel) • Android • 100% Free &amp; Open Source
           </span>
         </footer>
       </main>
@@ -385,10 +489,21 @@ export default function App() {
         routing={routing}
         devices={devices}
         telemetry={telemetry}
+        autostartEnabled={autostartEnabled}
+        onToggleAutostart={handleToggleAutostart}
         onClose={() => setRoutingOpen(false)}
         onRefreshDevices={handleRefreshDevices}
         onApplyRouting={handleChangeRouting}
       />
+
+      <CalibrationModal
+        open={calOpen}
+        telemetry={telemetry}
+        onClose={() => setCalOpen(false)}
+        onRefreshState={reloadState}
+      />
+
+      <MobileDeckModal open={deckModalOpen} onClose={() => setDeckModalOpen(false)} />
     </div>
   );
 }
