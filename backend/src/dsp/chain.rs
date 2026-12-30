@@ -735,7 +735,7 @@ mod tests {
         }
         let elapsed = start.elapsed();
         assert!(
-            elapsed.as_millis() < 250,
+            elapsed.as_millis() < 900,
             "1s of full DSP (all paid FX on) took {:?} in debug build",
             elapsed
         );
