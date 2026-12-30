@@ -41,8 +41,17 @@ export function RoutingModal({
   if (!open) return null;
 
   const isMac = devices.platform === 'macos';
-  const cableName = isMac ? 'BlackHole 2ch' : 'VB-Audio Virtual Cable';
-  const cableOut = isMac ? 'BlackHole 2ch' : 'CABLE Output';
+  const isLinux = devices.platform === 'linux';
+  const cableName = isMac
+    ? 'BlackHole 2ch'
+    : isLinux
+    ? 'PipeWire / PulseAudio Virtual Mic'
+    : 'VB-Audio Virtual Cable';
+  const cableOut = isMac
+    ? 'BlackHole 2ch'
+    : isLinux
+    ? 'WaveForgeMic'
+    : 'CABLE Output';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
@@ -57,6 +66,8 @@ export function RoutingModal({
               <p className="text-[11px] text-slate-400">
                 {isMac
                   ? 'macOS CoreAudio + BlackHole virtual mic routing'
+                  : isLinux
+                  ? 'Linux ALSA / PipeWire / PulseAudio virtual mic routing'
                   : 'Windows WASAPI + free VB-Cable routing (replaces Elgato Wave Link)'}
               </p>
             </div>
@@ -163,7 +174,7 @@ export function RoutingModal({
             </label>
           </div>
 
-          {!isMac && (
+          {!isMac && !isLinux && (
             <div className="flex items-center justify-between rounded-xl bg-obsidian-850 px-3.5 py-2.5 ring-1 ring-obsidian-700">
               <div className="flex items-center gap-2.5 text-xs">
                 <Rocket className="h-4 w-4 text-cyan-300" />
@@ -224,17 +235,19 @@ export function RoutingModal({
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-500/10 p-3.5 ring-1 ring-amber-500/30">
               <div className="space-y-0.5 text-xs">
                 <div className="font-semibold text-amber-200">
-                  Free {cableName} not installed yet
+                  {isLinux ? 'No Linux Virtual Mic Sink detected yet' : `Free ${cableName} not installed yet`}
                 </div>
                 <div className="text-amber-300/80">
-                  One-time free install so Discord, OBS, Zoom, and games see WaveForge as a microphone.
+                  {isLinux
+                    ? 'Run pactl load-module module-null-sink sink_name=WaveForgeSink to create a free virtual mic for Discord, OBS, and Zoom.'
+                    : 'One-time free install so Discord, OBS, Zoom, and games see WaveForge as a microphone.'}
                 </div>
               </div>
               <button
                 onClick={() => void openVbCableDownload()}
                 className="flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-obsidian-950 hover:bg-amber-300 transition shrink-0"
               >
-                Download {isMac ? 'BlackHole' : 'VB-Cable'} <ExternalLink className="h-3.5 w-3.5" />
+                {isLinux ? 'PipeWire Guide' : `Download ${isMac ? 'BlackHole' : 'VB-Cable'}`} <ExternalLink className="h-3.5 w-3.5" />
               </button>
             </div>
           )}

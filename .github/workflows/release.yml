@@ -45,7 +45,7 @@ jobs:
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
-          if (-not $tag -or $tag -eq "main") { $tag = "v1.5.1" }
+          if (-not $tag -or $tag -eq "main") { $tag = "v1.5.2" }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Copy-Item backend/target/release/waveforge.exe "dist/WaveForge-${tag}-Windows-x64.exe"
 
@@ -101,7 +101,7 @@ jobs:
       - name: Package macOS .app Bundles & Portable ZIPs
         run: |
           TAG="${{ github.ref_name }}"
-          if [ -z "$TAG" ] || [ "$TAG" = "main" ]; then TAG="v1.5.1"; fi
+          if [ -z "$TAG" ] || [ "$TAG" = "main" ]; then TAG="v1.5.2"; fi
           VER="${TAG#v}"
           mkdir -p dist
 
@@ -162,6 +162,125 @@ jobs:
           name: macos-bundles
           path: dist/
 
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux Audio Build Dependencies (ALSA / pkg-config)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev pkg-config
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'pnpm'
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build Frontend UI
+        working-directory: frontend
+        run: |
+          pnpm install --no-frozen-lockfile
+          pnpm build
+
+      - name: Run Rust DSP Tests
+        working-directory: backend
+        run: cargo test
+
+      - name: Build Linux x64 Release Binary
+        working-directory: backend
+        run: cargo build --release
+
+      - name: Package Linux .deb, .tar.gz & Portable .tar.gz
+        run: |
+          TAG="${{ github.ref_name }}"
+          if [ -z "$TAG" ] || [ "$TAG" = "main" ]; then TAG="v1.5.2"; fi
+          VER="${TAG#v}"
+          BIN="backend/target/release/waveforge"
+          mkdir -p dist
+
+          # 1. Standard .tar.gz bundle with desktop shortcut & installer script
+          rm -rf linux-std && mkdir -p linux-std/WaveForge
+          cp "$BIN" linux-std/WaveForge/waveforge
+          chmod +x linux-std/WaveForge/waveforge
+          cat > linux-std/WaveForge/waveforge.desktop << 'EOF'
+          [Desktop Entry]
+          Name=WaveForge Studio
+          Comment=Free low-latency studio microphone processor & Elgato Wave Link replacement
+          Exec=waveforge
+          Icon=audio-input-microphone
+          Terminal=false
+          Type=Application
+          Categories=AudioVideo;Audio;Recorder;
+          EOF
+          cat > linux-std/WaveForge/install.sh << 'EOF'
+          #!/usr/bin/env bash
+          set -e
+          DIR="$(cd "$(dirname "$0")" && pwd)"
+          mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"
+          cp "$DIR/waveforge" "$HOME/.local/bin/waveforge"
+          chmod +x "$HOME/.local/bin/waveforge"
+          sed "s|^Exec=waveforge|Exec=$HOME/.local/bin/waveforge|" "$DIR/waveforge.desktop" > "$HOME/.local/share/applications/waveforge.desktop"
+          echo "Installed WaveForge Studio to ~/.local/bin/waveforge"
+          echo "Launch from your app menu or run: ~/.local/bin/waveforge"
+          EOF
+          chmod +x linux-std/WaveForge/install.sh
+          tar -czf "dist/WaveForge-${TAG}-Linux-x64.tar.gz" -C linux-std WaveForge
+
+          # 2. Zero-footprint Portable .tar.gz (USB / self-contained)
+          rm -rf WaveForge-Portable && mkdir -p WaveForge-Portable/WaveForgeData
+          cp "$BIN" WaveForge-Portable/waveforge
+          chmod +x WaveForge-Portable/waveforge
+          echo "WaveForge Studio Portable Mode — all config, soundboard SFX, music beds, recordings, and UI profile stay inside WaveForgeData/." > WaveForge-Portable/portable.txt
+          cat > "WaveForge-Portable/Launch WaveForge Portable.sh" << 'EOF'
+          #!/usr/bin/env bash
+          DIR="$(cd "$(dirname "$0")" && pwd)"
+          "$DIR/waveforge" --portable
+          EOF
+          chmod +x "WaveForge-Portable/Launch WaveForge Portable.sh"
+          tar -czf "dist/WaveForge-${TAG}-Linux-x64-Portable.tar.gz" WaveForge-Portable
+
+          # 3. Debian / Ubuntu / Mint / Pop!_OS .deb package
+          rm -rf deb-pkg && mkdir -p deb-pkg/DEBIAN deb-pkg/usr/local/bin deb-pkg/usr/share/applications
+          cp "$BIN" deb-pkg/usr/local/bin/waveforge
+          chmod 755 deb-pkg/usr/local/bin/waveforge
+          cat > deb-pkg/usr/share/applications/waveforge.desktop << 'EOF'
+          [Desktop Entry]
+          Name=WaveForge Studio
+          Comment=Free low-latency studio microphone processor & Elgato Wave Link replacement
+          Exec=/usr/local/bin/waveforge
+          Icon=audio-input-microphone
+          Terminal=false
+          Type=Application
+          Categories=AudioVideo;Audio;Recorder;
+          EOF
+          cat > deb-pkg/DEBIAN/control << EOF
+          Package: waveforge-studio
+          Version: ${VER}
+          Section: sound
+          Priority: optional
+          Architecture: amd64
+          Depends: libasound2 | libasound2t64
+          Maintainer: rakib015 <rakib@users.noreply.github.com>
+          Description: Free, zero-paywall, low-latency studio microphone processor
+           Replaces Elgato Wave Link and paid plugins with RNNoise AI denoising,
+           Room De-Reverb, 5-Band EQ, De-Esser, Compressor, Limiter, LUFS meter,
+           Voice FX, ReverbFX, 12-Pad Soundboard, Music Auto-Ducking, and more.
+          EOF
+          dpkg-deb --build deb-pkg "dist/WaveForge-${TAG}-Linux-amd64.deb"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64
+          path: dist/
+
   build-android:
     runs-on: ubuntu-latest
     steps:
@@ -183,7 +302,7 @@ jobs:
       - name: Prepare Android Artifact
         run: |
           TAG="${{ github.ref_name }}"
-          if [ -z "$TAG" ] || [ "$TAG" = "main" ]; then TAG="v1.5.1"; fi
+          if [ -z "$TAG" ] || [ "$TAG" = "main" ]; then TAG="v1.5.2"; fi
           mkdir -p dist
           cp android/app/build/outputs/apk/debug/app-debug.apk "dist/WaveForge-${TAG}-Android.apk"
 
@@ -193,7 +312,7 @@ jobs:
           path: dist/
 
   publish-release:
-    needs: [build-windows, build-macos, build-android]
+    needs: [build-windows, build-macos, build-linux, build-android]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
@@ -218,7 +337,7 @@ jobs:
           name: WaveForge Studio ${{ github.ref_name }}
           generate_release_notes: true
           body: |
-            ## WaveForge Studio ${{ github.ref_name }} — Cross-Platform & Portable Edition
+            ## WaveForge Studio ${{ github.ref_name }} — Windows, macOS, Linux & Android
 
             **100% Free, Open-Source, Zero-Paywall** studio microphone processor & Elgato Wave Link replacement — built in **Rust** (lock-free 48 kHz DSP) + **React** + **Kotlin**.
 
@@ -228,7 +347,10 @@ jobs:
             | **Windows 10/11 (x64)** | `WaveForge-${{ github.ref_name }}-Windows-x64.exe` | `WaveForge-${{ github.ref_name }}-Windows-x64-Portable.zip` |
             | **macOS Apple Silicon (M1–M4)** | `WaveForge-${{ github.ref_name }}-macOS-AppleSilicon.tar.gz` | `WaveForge-${{ github.ref_name }}-macOS-AppleSilicon-Portable.zip` |
             | **macOS Intel (x64)** | `WaveForge-${{ github.ref_name }}-macOS-Intel.tar.gz` | `WaveForge-${{ github.ref_name }}-macOS-Intel-Portable.zip` |
+            | **Linux (x64 — Ubuntu/Debian/Mint)** | `WaveForge-${{ github.ref_name }}-Linux-amd64.deb` | `WaveForge-${{ github.ref_name }}-Linux-x64-Portable.tar.gz` |
+            | **Linux (x64 — Universal)** | `WaveForge-${{ github.ref_name }}-Linux-x64.tar.gz` | `WaveForge-${{ github.ref_name }}-Linux-x64-Portable.tar.gz` |
             | **Android 8.0+ (APK)** | `WaveForge-${{ github.ref_name }}-Android.apk` | Wireless Stream Deck + USB-C/Phone Mic Studio |
 
-            ### Portable Mode (New in v1.5.1!)
-            Unzip the Portable edition anywhere (USB flash drive, external SSD, Desktop) and run `Launch WaveForge Portable` — **every config, custom preset, soundboard clip, music bed, WAV recording, and browser UI profile stays inside `./WaveForgeData/`** with **zero `%APPDATA%` writes and zero Windows Registry changes**.
+            ### New in v1.5.2
+            - **Full Linux Support!** Native ALSA / PipeWire / PulseAudio audio engine, virtual mic sink detection, Chromium/Chrome app-mode launcher, `.deb` installer, universal `.tar.gz`, and zero-footprint `-Portable.tar.gz`.
+            - Updated Routing modal with one-line PipeWire/PulseAudio virtual microphone setup guide.

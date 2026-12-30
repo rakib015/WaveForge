@@ -1,33 +1,35 @@
 <div align="center">
 
-<img src="./docs/banner.svg" alt="WaveForge Studio v1.5.0 — Free Cross-Platform Studio Microphone Processor" width="100%"/>
+<img src="./docs/banner.svg" alt="WaveForge Studio v1.5.2 — Free Cross-Platform Studio Microphone Processor" width="100%"/>
 
 <br/>
 
-[![Release v1.5.1](https://img.shields.io/github/v/release/rakib015/WaveForge?style=for-the-badge&color=22d3ee&label=Release)](https://github.com/rakib015/WaveForge/releases/latest)
+[![Release v1.5.2](https://img.shields.io/github/v/release/rakib015/WaveForge?style=for-the-badge&color=22d3ee&label=Release)](https://github.com/rakib015/WaveForge/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/rakib015/WaveForge/total?style=for-the-badge&color=34d399)](https://github.com/rakib015/WaveForge/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-a78bfa?style=for-the-badge)](./LICENSE)
 [![Built with Rust](https://img.shields.io/badge/Built%20With-Rust%20%2B%20React%20%2B%20Kotlin-f97316?style=for-the-badge&logo=rust)](#architecture)
 [![Price: $0 Forever](https://img.shields.io/badge/Price-%240%20Forever-fbbf24?style=for-the-badge)](#-why-waveforge)
 
-**One tiny, open-source, zero-paywall app that replaces Elgato Wave Link, paid Marketplace plugins, and even your Stream Deck — across Windows, macOS, and Android.**
+**One tiny, open-source, zero-paywall app that replaces Elgato Wave Link, paid Marketplace plugins, and even your Stream Deck — across Windows, macOS, Linux, and Android.**
 
-[⬇️ **Download v1.5.0**](#-downloads-windows--macos--android) · [📸 **Screenshots**](#-screenshots) · [✨ **Features**](#-whats-inside-v150) · [🔄 **Signal Flow**](#-real-time-signal-flow) · [📱 **Wireless Stream Deck**](#-wireless-stream-deck--android) · [🔌 **Discord / OBS Setup**](#-virtual-mic-setup)
+[⬇️ **Download v1.5.2**](#-downloads-windows-macos-linux--android) · [📸 **Screenshots**](#-screenshots) · [✨ **Features**](#-whats-inside-v150) · [🔄 **Signal Flow**](#-real-time-signal-flow) · [📱 **Wireless Stream Deck**](#-wireless-stream-deck--android) · [🔌 **Discord / OBS Setup**](#-virtual-mic-setup)
 
 </div>
 
 ---
 
-## ⬇️ Downloads (Windows, macOS & Android)
+## ⬇️ Downloads (Windows, macOS, Linux & Android)
 
 Every release is automatically compiled and published by **GitHub Actions** with verified `SHA256SUMS.txt`.
 
 | Platform | Standard Build | Portable Edition *(USB / Zero-Footprint)* |
 | :--- | :--- | :--- |
-| **Windows 10 / 11 (x64)** | [`WaveForge-v1.5.1-Windows-x64.exe`](https://github.com/rakib015/WaveForge/releases/latest) | [`WaveForge-v1.5.1-Windows-x64-Portable.zip`](https://github.com/rakib015/WaveForge/releases/latest) |
-| **macOS Apple Silicon (M1–M4)** | [`WaveForge-v1.5.1-macOS-AppleSilicon.tar.gz`](https://github.com/rakib015/WaveForge/releases/latest) | [`WaveForge-v1.5.1-macOS-AppleSilicon-Portable.zip`](https://github.com/rakib015/WaveForge/releases/latest) |
-| **macOS Intel (x64)** | [`WaveForge-v1.5.1-macOS-Intel.tar.gz`](https://github.com/rakib015/WaveForge/releases/latest) | [`WaveForge-v1.5.1-macOS-Intel-Portable.zip`](https://github.com/rakib015/WaveForge/releases/latest) |
-| **Android 8.0+ (APK)** | [`WaveForge-v1.5.1-Android.apk`](https://github.com/rakib015/WaveForge/releases/latest) | Wireless Stream Deck + USB-C/Phone Mic Studio |
+| **Windows 10 / 11 (x64)** | [`WaveForge-v1.5.2-Windows-x64.exe`](https://github.com/rakib015/WaveForge/releases/latest) | [`WaveForge-v1.5.2-Windows-x64-Portable.zip`](https://github.com/rakib015/WaveForge/releases/latest) |
+| **macOS Apple Silicon (M1–M4)** | [`WaveForge-v1.5.2-macOS-AppleSilicon.tar.gz`](https://github.com/rakib015/WaveForge/releases/latest) | [`WaveForge-v1.5.2-macOS-AppleSilicon-Portable.zip`](https://github.com/rakib015/WaveForge/releases/latest) |
+| **macOS Intel (x64)** | [`WaveForge-v1.5.2-macOS-Intel.tar.gz`](https://github.com/rakib015/WaveForge/releases/latest) | [`WaveForge-v1.5.2-macOS-Intel-Portable.zip`](https://github.com/rakib015/WaveForge/releases/latest) |
+| **Linux (Ubuntu / Debian / Mint)** | [`WaveForge-v1.5.2-Linux-amd64.deb`](https://github.com/rakib015/WaveForge/releases/latest) | [`WaveForge-v1.5.2-Linux-x64-Portable.tar.gz`](https://github.com/rakib015/WaveForge/releases/latest) |
+| **Linux (Universal x64)** | [`WaveForge-v1.5.2-Linux-x64.tar.gz`](https://github.com/rakib015/WaveForge/releases/latest) | [`WaveForge-v1.5.2-Linux-x64-Portable.tar.gz`](https://github.com/rakib015/WaveForge/releases/latest) |
+| **Android 8.0+ (APK)** | [`WaveForge-v1.5.2-Android.apk`](https://github.com/rakib015/WaveForge/releases/latest) | Wireless Stream Deck + USB-C/Phone Mic Studio |
 
 > [!TIP]
 > **True Zero-Footprint Portable Mode:** Unzip the Portable edition onto a USB stick or any folder and launch it — **all settings, presets, soundboard SFX, music beds, WAV recordings, and UI profiles stay strictly inside `./WaveForgeData/`** (zero `%APPDATA%`, zero `~/Documents`, zero Windows Registry entries). You can also enable Portable Mode on any standard binary by placing an empty `portable.txt` file next to it or passing `--portable`.
@@ -162,19 +164,31 @@ flowchart LR
 4. In **Discord / OBS / Zoom**: select **`BlackHole 2ch`** as your microphone.
 </details>
 
+<details>
+<summary><b>Linux (PipeWire / PulseAudio Virtual Mic — Free & Built-in)</b></summary>
+
+1. Install **`WaveForge-v1.5.2-Linux-amd64.deb`** (`sudo dpkg -i WaveForge-*.deb`), extract **`WaveForge-v1.5.2-Linux-x64.tar.gz`** (`./install.sh`), or run the zero-footprint **`Portable.tar.gz`**.
+2. Create a free virtual microphone sink (works on PipeWire & PulseAudio):
+   ```bash
+   pactl load-module module-null-sink sink_name=WaveForgeSink sink_properties=device.description=WaveForge_Virtual_Mic
+   ```
+3. In WaveForge → **Settings (gear)**: select your physical mic as Input and **`WaveForgeSink`** as Virtual Mic Output.
+4. In **Discord / OBS / Zoom**: select **`Monitor of WaveForge_Virtual_Mic`** as your microphone.
+</details>
+
 ---
 
 ## 🏗️ Architecture
 
 | Layer | Technology |
 | :--- | :--- |
-| **Audio Engine** | Rust + `cpal` (Windows WASAPI / macOS CoreAudio) + lock-free `ringbuf` SPSC + `arc-swap` |
+| **Audio Engine** | Rust + `cpal` (Windows WASAPI / macOS CoreAudio / Linux ALSA & PipeWire) + lock-free `ringbuf` SPSC + `arc-swap` |
 | **DSP Modules** | Pure Rust (`nnnoiseless` RNNoise, `rustfft`, RBJ `f64` biquads, ITU-R BS.1770 LUFS, dual-tap Hann pitch shifter, 8-comb Freeverb, sidechain music ducker, streaming WAV writer) |
 | **API & Telemetry** | `axum` + `tokio` + WebSocket (30 FPS meters, FFT, LUFS, recorder & deck sync) |
 | **Desktop Shell** | `rust-embed` single binary + Edge/Chrome App Mode + Win32 System Tray & `Ctrl+Shift+M` global hotkey |
 | **Studio UI** | React 18 + TypeScript + Vite + Tailwind CSS + `qrcode` |
 | **Android App** | Kotlin + Material 3 + real-time `AudioRecord`/`AudioTrack` 48 kHz DSP + Stream Deck WebView |
-| **CI / Releases** | GitHub Actions multi-platform matrix (Windows x64, macOS arm64 + x64, Android APK + SHA256SUMS) |
+| **CI / Releases** | GitHub Actions multi-platform matrix (Windows x64, macOS arm64 + x64, Linux `.deb` + `.tar.gz`, Android APK + SHA256SUMS) |
 
 ---
 

@@ -565,6 +565,8 @@ async fn music_restore_builtin(State(state): State<AppState>) -> impl IntoRespon
 async fn open_vbcable_download() -> impl IntoResponse {
     let url = if cfg!(target_os = "macos") {
         "https://existential.audio/blackhole/"
+    } else if cfg!(target_os = "linux") {
+        "https://gitlab.freedesktop.org/pipewire/pipewire/-/wikis/Virtual-Devices"
     } else {
         "https://vb-audio.com/Cable/"
     };

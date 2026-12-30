@@ -96,5 +96,9 @@ pub fn is_enabled() -> bool {
 
 #[cfg(not(target_os = "windows"))]
 pub fn set_enabled(_enable: bool) -> Result<(), String> {
-    Err("Autostart toggle is currently supported on Windows only. On macOS, add WaveForge Studio in System Settings → General → Login Items.".to_string())
+    if cfg!(target_os = "linux") {
+        Err("Autostart toggle is Windows-only. On Linux, add a ~/.config/autostart/waveforge.desktop entry or enable WaveForge in your desktop Startup Applications.".to_string())
+    } else {
+        Err("Autostart toggle is currently supported on Windows only. On macOS, add WaveForge Studio in System Settings → General → Login Items.".to_string())
+    }
 }

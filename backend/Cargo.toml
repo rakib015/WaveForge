@@ -1,6 +1,6 @@
 [package]
 name = "waveforge"
-version = "1.5.1"
+version = "1.5.2"
 edition = "2021"
 description = "WaveForge Studio — Free, cross-platform, low-latency studio microphone processor & Elgato Wave Link replacement"
 

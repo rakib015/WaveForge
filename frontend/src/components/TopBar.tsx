@@ -138,7 +138,7 @@ export function TopBar({
               <div className="flex items-center gap-1.5">
                 <span className="text-sm font-bold tracking-wide text-slate-100">WAVEFORGE</span>
                 <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-500/30">
-                  v1.5.1
+                  v1.5.2
                 </span>
                 {portableMode && (
                   <span

@@ -397,7 +397,7 @@ pub fn enumerate_devices() -> DeviceList {
     let default_input = host.default_input_device().and_then(|d| d.name().ok());
     let default_output = host.default_output_device().and_then(|d| d.name().ok());
 
-    // Detect virtual audio cable on BOTH Windows (VB-Cable / Voicemeeter) AND macOS (BlackHole / Loopback)
+    // Detect virtual audio cable on Windows (VB-Cable / Voicemeeter), macOS (BlackHole / Loopback), and Linux (PipeWire / PulseAudio Virtual Sink)
     let vb_cable_output_name = outputs
         .iter()
         .find(|n| {
@@ -407,6 +407,9 @@ pub fn enumerate_devices() -> DeviceList {
                 || l.contains("voicemeeter input")
                 || l.contains("blackhole")
                 || l.contains("loopback")
+                || l.contains("waveforge")
+                || l.contains("virtual")
+                || l.contains("null")
         })
         .cloned();
 

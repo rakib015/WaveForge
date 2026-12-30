@@ -481,10 +481,10 @@ export default function App() {
 
         <footer className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[10px] text-slate-500">
           <span>
-            WaveForge Studio v1.5.1{portableMode ? ' (Portable)' : ''} • Rust Lock-Free DSP • ITU-R BS.1770 LUFS • Sidechain Music Ducking • Wireless Stream Deck
+            WaveForge Studio v1.5.2{portableMode ? ' (Portable)' : ''} • Rust Lock-Free DSP • ITU-R BS.1770 LUFS • Sidechain Music Ducking • Wireless Stream Deck
           </span>
           <span className="font-mono">
-            Windows • macOS (Apple Silicon &amp; Intel) • Android • 100% Free &amp; Open Source
+            Windows • macOS • Linux • Android • 100% Free &amp; Open Source
           </span>
         </footer>
       </main>

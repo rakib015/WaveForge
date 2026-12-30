@@ -97,6 +97,31 @@ pub fn launch_ui_window(url: &str) {
         }
     }
 
+    #[cfg(target_os = "linux")]
+    {
+        use std::process::Command;
+        let profile_dir = paths::ui_profile_dir();
+        let candidates = [
+            "google-chrome",
+            "chromium",
+            "chromium-browser",
+            "microsoft-edge",
+            "brave-browser",
+        ];
+        for bin in candidates {
+            if Command::new(bin)
+                .arg(format!("--app={url}"))
+                .arg("--window-size=1360,880")
+                .arg(format!("--user-data-dir={}", profile_dir.display()))
+                .arg("--no-first-run")
+                .spawn()
+                .is_ok()
+            {
+                return;
+            }
+        }
+    }
+
     let _ = open::that(url);
 }
 
@@ -159,7 +184,7 @@ fn main() {
 
     let actual_port = port_rx.recv().expect("failed to receive bound port");
     let local_url = format!("http://127.0.0.1:{actual_port}");
-    println!("WaveForge Studio v1.5.1 running at {local_url}");
+    println!("WaveForge Studio v1.5.2 running at {local_url}");
     if !cli.local_only {
         if let Ok(ip) = local_ip_address::local_ip() {
             println!("Wireless Stream Deck (Phone/Tablet): http://{ip}:{actual_port}/#deck");
